@@ -26,6 +26,7 @@ export class SuperadminAuthError extends Error {
 export interface SuperadminSession {
   readonly userId: string;
   readonly email: string | null;
+  readonly fullName: string | null;
   readonly isSuperadmin: true;
   readonly verifiedAt: string;
   readonly [SUPERADMIN_TOKEN]: true;
@@ -97,7 +98,7 @@ export async function requireSuperadmin(
 
   const { data: profile, error: profileError } = await supabase
     .from("profiles")
-    .select("id, is_superadmin")
+    .select("id, full_name, is_superadmin")
     .eq("id", user.id)
     .maybeSingle();
 
@@ -121,9 +122,15 @@ export async function requireSuperadmin(
     );
   }
 
+  const rawFullName =
+    typeof profile.full_name === "string" && profile.full_name.trim()
+      ? profile.full_name.trim()
+      : null;
+
   return {
     userId: user.id,
     email: user.email ?? null,
+    fullName: rawFullName,
     isSuperadmin: true,
     verifiedAt: new Date().toISOString(),
     [SUPERADMIN_TOKEN]: true,

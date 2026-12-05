@@ -1,9 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
-import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/aurora/icon-button";
 
 const emptySubscribe = () => () => {};
 
@@ -16,17 +15,16 @@ export function ThemeToggle() {
   );
 
   const isDark = mounted && resolvedTheme === "dark";
+  const label = isDark ? "Cambiar a modo claro" : "Cambiar a modo oscuro";
 
   return (
-    <Button
-      type="button"
-      variant="outline"
-      size="icon"
-      aria-label="Cambiar tema"
-      title={isDark ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
+    <IconButton
+      icon={isDark ? "sun" : "moon"}
+      variant="secondary"
+      size="md"
+      label={label}
+      tooltip={label}
       onClick={() => setTheme(isDark ? "light" : "dark")}
-    >
-      {isDark ? <Sun className="size-4" /> : <Moon className="size-4" />}
-    </Button>
+    />
   );
 }

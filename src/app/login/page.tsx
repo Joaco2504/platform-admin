@@ -50,7 +50,8 @@ async function LoginContent({
   }
 
   const initialErrorMessage = params.error
-    ? (ERROR_MESSAGES[params.error] ?? "Tu sesión venció. Volvé a iniciar sesión.")
+    ? (ERROR_MESSAGES[params.error] ??
+      "Tu sesión venció. Volvé a iniciar sesión.")
     : null;
 
   return (
@@ -63,18 +64,26 @@ async function LoginContent({
 
 export default function LoginPage({ searchParams }: LoginPageProps) {
   return (
-    <div className="relative flex min-h-screen flex-col items-center justify-center bg-background px-4 py-10">
-      <div className="absolute top-4 right-4">
+    <div
+      className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-background px-4 py-10"
+      style={{
+        backgroundImage:
+          "radial-gradient(64rem 34rem at 18% 0%, color-mix(in srgb, var(--aurora-primary) 13%, transparent), transparent 62%), radial-gradient(52rem 28rem at 88% 100%, color-mix(in srgb, var(--aurora-turquoise) 11%, transparent), transparent 60%)",
+      }}
+    >
+      <div className="absolute top-4 right-4 z-10 sm:top-6 sm:right-6">
         <ThemeToggle />
       </div>
 
-      <Suspense
-        fallback={
-          <div className="h-96 w-full max-w-md animate-pulse rounded-xl border border-border bg-card" />
-        }
-      >
-        <LoginContent searchParams={searchParams} />
-      </Suspense>
+      <div className="relative z-10 w-full max-w-md">
+        <Suspense
+          fallback={
+            <div className="h-[430px] w-full rounded-2xl border border-border bg-card shadow-[var(--aurora-shadow-lg)] motion-safe:animate-pulse" />
+          }
+        >
+          <LoginContent searchParams={searchParams} />
+        </Suspense>
+      </div>
     </div>
   );
 }

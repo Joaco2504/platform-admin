@@ -124,6 +124,67 @@ export async function getAppSelectorOptions(
   }
 }
 
+export interface ShellLayoutData {
+  apps: AppSelectorOption[];
+  appsLoadError: string | null;
+  recentSyncErrorsCount: number | null;
+}
+
+export async function getShellLayoutData(
+  session: SuperadminSession
+): Promise<ShellLayoutData> {
+  if (!hasSupabaseAdminEnv()) {
+    return {
+      apps: [],
+      appsLoadError: MISSING_ADMIN_ENV_ERROR,
+      recentSyncErrorsCount: null,
+    };
+  }
+
+  try {
+    const admin = createSupabaseAdminClient(session, "core");
+    const since24hIso = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+
+    const [appsRes, syncErrorsRes] = await Promise.all([
+      admin
+        .from("apps")
+        .select("id, name, status")
+        .order("name", { ascending: true }),
+      admin
+        .from("sync_errors")
+        .select("id", { count: "exact", head: true })
+        .gte("created_at", since24hIso),
+    ]);
+
+    const apps: AppSelectorOption[] =
+      !appsRes.error && Array.isArray(appsRes.data)
+        ? (appsRes.data as Record<string, unknown>[]).map((row) => ({
+            id: String(row.id ?? ""),
+            name: String(row.name ?? ""),
+            status: toAppStatus(row.status),
+          }))
+        : [];
+
+    return {
+      apps,
+      appsLoadError: appsRes.error ? appsRes.error.message : null,
+      recentSyncErrorsCount:
+        !syncErrorsRes.error && typeof syncErrorsRes.count === "number"
+          ? syncErrorsRes.count
+          : null,
+    };
+  } catch (err) {
+    return {
+      apps: [],
+      appsLoadError:
+        err instanceof Error
+          ? err.message
+          : "No se pudo cargar la lista de aplicaciones.",
+      recentSyncErrorsCount: null,
+    };
+  }
+}
+
 export interface DashboardBundle {
   metrics: DashboardMetrics;
   series: ActivitySeriesPoint[];

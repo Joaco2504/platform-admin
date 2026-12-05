@@ -32,13 +32,16 @@ export const APP_ICONS = {
   // Usuarios y membresías
   user: "fi-rr-user",
   shield: "fi-rr-shield",
+  shieldCheck: "fi-rr-shield-check",
   crown: "fi-rr-crown",
   ban: "fi-rr-ban",
   checkCircle: "fi-rr-check-circle",
+  check: "fi-rr-check",
 
   // Publicidad
   megaphone: "fi-rr-megaphone",
   eye: "fi-rr-eye",
+  eyeOff: "fi-rr-eye-crossed",
   click: "fi-rr-cursor-finger",
   dollar: "fi-rr-dollar",
   image: "fi-rr-picture",
@@ -49,13 +52,22 @@ export const APP_ICONS = {
   mapPin: "fi-rr-marker",
   globe: "fi-rr-globe",
 
-  // Sincronización
+  // Sincronización y estados
   alertTriangle: "fi-rr-triangle-warning",
+  xCircle: "fi-rr-cross-circle",
   bug: "fi-rr-bug",
   refresh: "fi-rr-refresh",
   terminal: "fi-rr-terminal",
+  inbox: "fi-rr-inbox",
+  spinner: "fi-rr-spinner",
 
-  // Acciones y sistema
+  // Autenticación, ordenamiento, acciones y sistema
+  lock: "fi-rr-lock",
+  mail: "fi-rr-envelope",
+  signIn: "fi-rr-sign-in-alt",
+  sort: "fi-rr-sort-alt",
+  arrowUp: "fi-rr-arrow-small-up",
+  arrowDown: "fi-rr-arrow-small-down",
   search: "fi-rr-search",
   filter: "fi-rr-filter",
   plus: "fi-rr-plus",
@@ -66,6 +78,7 @@ export const APP_ICONS = {
   moon: "fi-rr-moon",
   logout: "fi-rr-sign-out-alt",
   externalLink: "fi-rr-arrow-up-right-from-square",
+  chevronUp: "fi-rr-angle-small-up",
   chevronDown: "fi-rr-angle-small-down",
   chevronLeft: "fi-rr-angle-small-left",
   chevronRight: "fi-rr-angle-small-right",

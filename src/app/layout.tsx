@@ -3,6 +3,8 @@ import "@fontsource-variable/manrope";
 import "@fontsource-variable/inter";
 import "@fontsource-variable/jetbrains-mono";
 import "@flaticon/flaticon-uicons/css/regular/rounded.css";
+import { AuroraToaster } from "@/components/aurora/toast-notification";
+import { AuroraTooltipProvider } from "@/components/aurora/tooltip";
 import { ThemeProvider } from "@/components/theme-provider";
 import "./globals.css";
 
@@ -26,7 +28,10 @@ export default function RootLayout({
           enableSystem
           disableTransitionOnChange
         >
-          {children}
+          <AuroraTooltipProvider>
+            {children}
+            <AuroraToaster />
+          </AuroraTooltipProvider>
         </ThemeProvider>
       </body>
     </html>

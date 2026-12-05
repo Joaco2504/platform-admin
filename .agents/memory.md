@@ -90,8 +90,8 @@ Panel web maestro para administrar usuarios, publicidad multi-aplicación, métr
   - `--font-mono`: `@fontsource-variable/jetbrains-mono` (`JetBrains Mono Variable`, pesos `100–800`; identificadores técnicos, versiones, fechas y cifras alineadas con `tabular-nums`).
 - **Iconografía Flaticon (`@flaticon/flaticon-uicons`):**
   - Se importa únicamente la familia `regular-rounded` (`@flaticon/flaticon-uicons/css/regular/rounded.css`) en `src/app/layout.tsx`, sin mezclar estilos outline, solid ni 3D.
-  - Registro tipado de 52 claves semánticas verificadas en `src/lib/design/icons.ts` y componente accesible `<AppIcon />` en `src/components/aurora/app-icon.tsx`.
-  - **Requisito legal de atribución:** `@flaticon/flaticon-uicons` requiere atribución visible a Flaticon para uso comercial gratuito; debe colocarse de forma discreta en el pie del Drawer en **Fase R1**.
+  - Registro tipado de 65 claves semánticas verificadas en `src/lib/design/icons.ts` y componente accesible `<AppIcon />` en `src/components/aurora/app-icon.tsx`.
+  - **Atribución legal de licencia gratuita:** implementada de forma discreta en el pie de `src/components/layout/admin-drawer.tsx` (`Íconos por Flaticon` hacia `https://www.flaticon.com/uicons` con `target="_blank" rel="noopener noreferrer"`).
 - **Primitivas animadas livianas (referencia React Bits):**
   - Se ejecutó `npx skills find "react bits"` una sola vez: el repositorio oficial `DavidHDev/react-bits` solo publica guías generales de revisión de animaciones (`improve-animations`, `review-animations`, `find-animation-opportunities`, `apple-design`) que se solapan con `impeccable`, y el resto son skills de terceros; no se instaló ninguna skill extra y se usan directamente `https://reactbits.dev/` y `https://github.com/DavidHDev/react-bits` como referencia.
   - Primitivas livianas React 19 + Tailwind v4 en `src/components/aurora/motion/` (sin WebGL/`three`/`ogl`/`pixi.js`), todas respetando `prefers-reduced-motion` vía `usePrefersReducedMotion`: `CountUp`, `AnimatedContent`, `FadeContent` y `SpotlightSurface`.
@@ -119,7 +119,7 @@ Panel web maestro para administrar usuarios, publicidad multi-aplicación, métr
   - Ruta local: `.agents/skills/supabase-postgres-best-practices`
 
 ## Dependencias instaladas (costo cero / código abierto)
-- Runtime: `next@16.5.0`, `react@19.3.1`, `react-dom@19.3.1`, `@supabase/supabase-js`, `@supabase/ssr`, `echarts@6.1.0`, `recharts` (temporal hasta limpieza en Fase R5), `@tanstack/react-table` (v9 `useTable` + `tableFeatures`), `zod`, `react-hook-form`, `@hookform/resolvers`, `@flaticon/flaticon-uicons@3.3.1`, `lucide-react` (temporal durante migración R1–R5), `@fontsource-variable/manrope`, `@fontsource-variable/inter`, `@fontsource-variable/jetbrains-mono`, `browser-image-compression`, `next-themes`, `server-only`, `@base-ui/react`, `class-variance-authority`, `cn`.
+- Runtime: `next@16.5.0`, `react@19.3.1`, `react-dom@19.3.1`, `@supabase/supabase-js`, `@supabase/ssr`, `echarts@6.1.0`, `recharts` (temporal hasta limpieza en Fase R5), `@tanstack/react-table` (v9 `useTable` + `tableFeatures`), `zod`, `react-hook-form`, `@hookform/resolvers`, `sonner@2.0.8`, `@flaticon/flaticon-uicons@3.3.1`, `lucide-react` (temporal durante migración R1–R5), `@fontsource-variable/manrope`, `@fontsource-variable/inter`, `@fontsource-variable/jetbrains-mono`, `browser-image-compression`, `next-themes`, `server-only`, `@base-ui/react`, `class-variance-authority`, `cn`.
 - UI (`shadcn/ui`, estilo `base-nova`): `alert`, `alert-dialog`, `badge`, `button`, `card`, `checkbox`, `dialog`, `dropdown-menu`, `input`, `label`, `popover`, `select`, `separator`, `sheet`, `switch`, `table`, `textarea`.
 
 ## Estructura y decisiones implementadas
@@ -190,6 +190,19 @@ Panel web maestro para administrar usuarios, publicidad multi-aplicación, métr
 - **Primitivas animadas livianas (React Bits):** `use-reduced-motion.ts`, `count-up.tsx` (`CountUp`), `animated-content.tsx` (`AnimatedContent` y `FadeContent`) y `spotlight-surface.tsx` (`SpotlightSurface`) en `src/components/aurora/motion/`.
 - **Motor Apache ECharts:** `src/lib/charts/echarts-setup.ts`, `src/lib/charts/aurora-themes.ts` (`auroraLight` y `auroraDark`) y `src/components/aurora/echart.tsx` (`<EChart />`). Se mantiene `recharts` instalado hasta Fase R5 para no romper `/` ni `/publicidad`.
 
+### Fase R1 (completada el 2026-12-05)
+- **Notificaciones Toast (`sonner@2.0.8`):** `<AuroraToaster />` y `<AuroraTooltipProvider>` montados globalmente en `src/app/layout.tsx`, sincronizados con `next-themes`, tokens Aurora Analytics e íconos Flaticon; wrapper tipado `src/components/aurora/toast-notification.tsx` (`notifySuccess`, `notifyError`, `notifyWarning`, `notifyInfo`, `dismissNotification`).
+- **Eliminación de barra lateral fija y navegación con Drawer:**
+  - `src/components/aurora/drawer.tsx`: primitiva reutilizable con backdrop translúcido, cierre con clic fuera / tecla `Escape` / botón de cierre, bloqueo de scroll en `body`, ARIA (`role="dialog"`, `aria-modal="true"`) y trampa/retorno de foco.
+  - `src/components/layout/admin-drawer.tsx`: navegación única para escritorio, tablet y móvil con `<AppIcon />`, resaltado violeta en sección activa, preservación de `?app=`, indicador real de estado del sistema en el pie (aplicaciones activas + conteo `head: true` de `core.sync_errors` en las últimas 24 h vía `getShellLayoutData` en `src/modules/core/queries.ts`) y atribución obligatoria a Flaticon (`Íconos por Flaticon`).
+- **Barra superior y `/login` Aurora Analytics:**
+  - `src/components/layout/admin-shell.tsx`: sin sidebar fija en ningún breakpoint; cabecera con botón hamburger (`IconButton` con tooltip `Abrir menú`), marca compacta `Platform Admin`, `AppScopeSelector` rediseñado diferenciando `Todas las aplicaciones` (`layers`) de una aplicación puntual (`app` + indicador de estado), identificación de cuenta (`fullName` cargado sin consulta extra desde `requireSuperadmin` + iniciales + rol `Superadmin`), `ThemeToggle` con `<AppIcon />` y botón visible de cierre de sesión conectado a `signOutAction`.
+  - `src/app/login/page.tsx` y `src/components/auth/login-form.tsx`: estética Aurora Analytics (fondo con gradiente radial sutil, tarjeta con sombra moderada, `Manrope` + `Inter`, Flaticon `<AppIcon />`, botón primario violeta con estado `loading`) manteniendo intacta `signInAction`.
+- **Inventario de biblioteca reutilizable en `src/components/aurora/` (barril `src/components/aurora/index.ts`):**
+  - Fundación y visualización: `AppIcon`, `EChart`, `CountUp`, `AnimatedContent`, `FadeContent`, `SpotlightSurface`, `usePrefersReducedMotion`.
+  - Acciones y overlays: `AuroraButton` (4 variantes + 7 estados), `IconButton`, `Drawer`, `AuroraTooltip`, `AuroraTooltipProvider`, `AuroraDropdownMenu` (+ subcomponentes), `Modal`, `ConfirmationDialog`, `AuroraToaster` (+ `notify*`).
+  - Datos, filtros y estados: `MetricCard`, `ChartCard`, `DataTable` (`TanStack Table v9` con ordenamiento vía `auroraTableFeatures` y `createAuroraColumnHelper`), `SearchInput`, `FilterSelect`, `DateRangeSelector`, `Pagination`, `StatusBadge`, `PlanBadge`, `ApplicationBadge`, `EmptyState`, `LoadingState`, `ErrorState`.
+
 ## Hoja de ruta por fases
 - Fase 0 (completada el 2026-12-05): base del proyecto, skills, documentación en `.agents`, autenticación de superadmin y layout protegido.
 - Fase 1 (completada el 2026-12-05): métricas globales, selector dinámico de aplicaciones, gestión de aplicaciones, localidades y visor de `sync_errors`.
@@ -198,7 +211,7 @@ Panel web maestro para administrar usuarios, publicidad multi-aplicación, métr
 - Fase 3.5 (completada el 2026-12-05): refinamiento visual con `impeccable`, rediseño de gráficos en `/` y `/publicidad`, búsqueda en tiempo real y edición rápida en línea de nombres y membresías en `/usuarios`.
 - **Plan de rediseño Aurora Analytics (Fases R0 a R5):**
   - Fase R0 (completada el 2026-12-05): fundación de tokens Aurora Analytics, fuentes Fontsource locales, iconografía Flaticon `regular-rounded`, primitivas livianas de React Bits y motor modular Apache ECharts.
-  - Fase R1: shell de navegación Aurora Analytics (cabecera + Drawer con atribución discreta a Flaticon en el pie) y pantalla `/login`.
+  - Fase R1 (completada el 2026-12-05): eliminación de sidebar fija, `AdminDrawer` con estado real del sistema y atribución Flaticon, barra superior y `/login` rediseñados, `sonner` global y biblioteca completa en `src/components/aurora/`.
   - Fase R2: rediseño del tablero principal `/` con métricas `CountUp`, superficies Aurora y gráficos Apache ECharts.
   - Fase R3: rediseño de `/usuarios` y `/usuarios/[id]`.
   - Fase R4: rediseño de `/publicidad` con reportes visuales en Apache ECharts.

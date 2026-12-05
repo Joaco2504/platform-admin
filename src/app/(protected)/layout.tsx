@@ -1,17 +1,24 @@
 import { Suspense } from "react";
 import { AdminShell } from "@/components/layout/admin-shell";
 import { requireSuperadmin } from "@/lib/auth/require-superadmin";
-import { getAppSelectorOptions } from "@/modules/core/queries";
+import { getShellLayoutData } from "@/modules/core/queries";
 
 function ProtectedLayoutFallback() {
   return (
-    <div className="flex min-h-screen bg-background">
-      <div className="hidden w-64 shrink-0 border-r border-border bg-sidebar md:block" />
-      <div className="flex flex-1 flex-col">
-        <div className="h-14 border-b border-border bg-card" />
-        <div className="p-6">
-          <div className="h-32 w-full max-w-5xl animate-pulse rounded-xl border border-border bg-card" />
+    <div className="flex min-h-screen flex-col bg-background">
+      <div className="flex h-15 items-center justify-between border-b border-border bg-card px-4 sm:px-6">
+        <div className="flex items-center gap-3">
+          <div className="size-9 rounded-[10px] bg-secondary motion-safe:animate-pulse" />
+          <div className="hidden h-5 w-32 rounded-md bg-secondary sm:block motion-safe:animate-pulse" />
+          <div className="h-9 w-44 rounded-[10px] bg-secondary motion-safe:animate-pulse" />
         </div>
+        <div className="flex items-center gap-2">
+          <div className="size-9 rounded-[10px] bg-secondary motion-safe:animate-pulse" />
+          <div className="h-9 w-24 rounded-[10px] bg-secondary motion-safe:animate-pulse" />
+        </div>
+      </div>
+      <div className="flex-1 p-4 sm:p-6">
+        <div className="mx-auto h-40 w-full max-w-6xl rounded-xl border border-border bg-card motion-safe:animate-pulse" />
       </div>
     </div>
   );
@@ -19,13 +26,15 @@ function ProtectedLayoutFallback() {
 
 async function ProtectedGuard({ children }: { children: React.ReactNode }) {
   const session = await requireSuperadmin();
-  const appsResult = await getAppSelectorOptions(session);
+  const shellData = await getShellLayoutData(session);
 
   return (
     <AdminShell
       userEmail={session.email}
-      apps={appsResult.ok ? appsResult.data : []}
-      appsLoadError={appsResult.ok ? null : appsResult.error}
+      userName={session.fullName}
+      apps={shellData.apps}
+      appsLoadError={shellData.appsLoadError}
+      recentSyncErrorsCount={shellData.recentSyncErrorsCount}
     >
       {children}
     </AdminShell>
