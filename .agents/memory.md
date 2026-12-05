@@ -21,10 +21,17 @@ Panel web maestro para administrar usuarios, publicidad multi-aplicación, métr
   - `apps`, `localities`, `profiles`, `app_memberships`, `user_activity_daily`, `ad_packages`, `advertisers`, `ad_campaigns`, `ad_campaign_targets`, `ad_metrics_daily`, `device_tokens`, `sync_errors`.
 - Funciones RPC existentes en `core`:
   - `is_superadmin`, `record_activity`, `get_active_banner`, `track_ad_event`, `get_dashboard_metrics`, `get_activity_series`, `get_app_breakdown`, `get_ads_report`, `admin_set_user_status`, `admin_set_subscription`.
-- Formas confirmadas de los RPC de Fase 1:
+- Columnas confirmadas en tablas de usuarios de `core`:
+  - `core.profiles`: `id`, `email`, `phone`, `full_name`, `avatar_url`, `default_locality_id`, `is_superadmin`, `global_status` (`active` | `banned`), `created_at`, `updated_at`.
+  - `core.app_memberships`: `id`, `user_id`, `app_id`, `role` (`user` | `admin` | `driver` | `passenger`), `status` (`active` | `suspended` | `pending_verification`), `subscription_tier` (`free` | `no_ads` | `premium`), `subscription_expires_at`, `last_seen_at`, `last_app_version`, `created_at`, `updated_at`.
+  - `core.user_activity_daily`: `user_id`, `app_id`, `activity_date`, `locality_id`, `app_version`, `sessions_count`, `first_seen_at`, `last_seen_at`.
+  - `core.device_tokens`: `id`, `user_id`, `app_id`, `fcm_token` (nunca expuesto en cliente), `platform`, `updated_at`.
+- Formas confirmadas de los RPC de Fase 1 y Fase 2:
   - `get_dashboard_metrics(p_app_id)`: objeto JSON `{ date_ar, app_filter, active_last_1h, dau, wau, mau, stickiness_pct, retention_7d_pct, cross_app_users, ads_30d: { impressions, clicks, ctr_pct, active_revenue_usd, expiring_in_5_days } }`.
   - `get_activity_series(p_days, p_app_id)`: arreglo de `{ activity_date, active_users, total_sessions }`.
   - `get_app_breakdown(p_days, p_app_id)`: `{ by_version: [{ app_version, users }], by_locality: [{ locality_id, users }], by_tier: [{ subscription_tier, users }] }`.
+  - `admin_set_user_status(p_user_id, p_status, p_app_id)`: aplica estado global (`active` | `banned` con `p_app_id = null`) o por aplicación (`active` | `suspended` | `pending_verification` con `p_app_id`).
+  - `admin_set_subscription(p_user_id, p_app_id, p_tier, p_expires_at)`: asigna plan (`free` | `no_ads` | `premium`) y vencimiento opcional (`null` para `free`).
 
 ## Reglas de negocio y equivalencias
 - Equivalencias de planes:
@@ -73,7 +80,7 @@ Panel web maestro para administrar usuarios, publicidad multi-aplicación, métr
 
 ## Dependencias instaladas (costo cero / código abierto)
 - Runtime: `next@16.5.0`, `react@19.3.1`, `react-dom@19.3.1`, `@supabase/supabase-js`, `@supabase/ssr`, `recharts`, `@tanstack/react-table` (v9 `useTable` + `tableFeatures`), `zod`, `react-hook-form`, `@hookform/resolvers`, `lucide-react`, `browser-image-compression`, `next-themes`, `geist`, `server-only`, `@base-ui/react`, `class-variance-authority`, `cn`.
-- UI (`shadcn/ui`, estilo `base-nova`): `alert`, `alert-dialog`, `badge`, `button`, `card`, `dialog`, `dropdown-menu`, `input`, `label`, `select`, `separator`, `sheet`, `table`, `textarea`.
+- UI (`shadcn/ui`, estilo `base-nova`): `alert`, `alert-dialog`, `badge`, `button`, `card`, `dialog`, `dropdown-menu`, `input`, `label`, `select`, `separator`, `sheet`, `switch`, `table`, `textarea`.
 
 ## Estructura y decisiones implementadas
 
@@ -99,10 +106,22 @@ Panel web maestro para administrar usuarios, publicidad multi-aplicación, métr
   - `/localidades` (`src/app/(protected)/localidades/page.tsx` + `src/components/localities/{localities-manager,locality-form-dialog}.tsx`): tabla TanStack Table v9, alta con autogeneración de slug editable, edición y activación/desactivación con confirmación.
   - `/errores-sincronizacion` (`src/app/(protected)/errores-sincronizacion/page.tsx` + `src/components/sync-errors/sync-errors-manager.tsx`): últimos 100 registros paginados (20 por página) con TanStack Table v9, filtro `?schema=` (`Todos`, `auth`, `karrito`, `taxiya`, `core`), visor de `payload` JSON con copia y confirmaciones destructivas para eliminar uno o purgar anteriores a 7 días.
 
+### Fase 2 (completada el 2026-12-05)
+- **Consultas de usuarios (`src/modules/core/users-queries.ts`):**
+  - `getUsersList(session, filters)`: cruza `core.profiles`, `core.app_memberships`, `core.localities` y `core.apps` con filtros por `?app=`, `?q=` (nombre, correo o teléfono), `?global=`, `?status=`, `?tier=`, `?cross=1` y paginación en servidor de 25 filas (`?page=`), calculando totales de resumen (`totalCount`, `bannedCount`, `crossAppCount`).
+  - `getUserDetail(session, userId)`: consulta el perfil completo, membresías, aplicaciones disponibles en `core.apps`, últimos 15 registros de `core.user_activity_daily` y resumen agrupado de `core.device_tokens` por aplicación y plataforma (sin seleccionar ni exponer `fcm_token`).
+- **Server Actions de usuarios (`src/modules/core/actions/users.ts`):** protegidas con `requireSuperadminOrThrow()`, esquemas Zod (`setUserStatusSchema`, `setUserSubscriptionSchema`) y cliente admin:
+  - `setUserStatusAction`: invoca `core.admin_set_user_status(p_user_id, p_status, p_app_id)`. Incluye protección anti-autobloqueo en servidor que rechaza cualquier estado distinto de `active` cuando `p_user_id === session.userId`. Revalida `/usuarios`, `/usuarios/[id]` y `/`.
+  - `setUserSubscriptionAction`: invoca `core.admin_set_subscription(p_user_id, p_app_id, p_tier, p_expires_at)` enviando `null` cuando el plan es `free` y validando que `p_app_id` exista en `core.apps`. Revalida `/usuarios`, `/usuarios/[id]` y `/`.
+- **Vistas y componentes de usuarios:**
+  - `/usuarios` (`src/app/(protected)/usuarios/page.tsx` + `src/components/users/{users-filters-bar,users-table,user-status-badges}.tsx`): 3 tarjetas de resumen, barra de filtros con interruptor multi-aplicación (`?cross=1`), tabla TanStack Table v9 con paginación de servidor y enlace directo a cada ficha.
+  - `/usuarios/[id]` (`src/app/(protected)/usuarios/[id]/page.tsx` + `src/components/users/user-detail-manager.tsx`): encabezado con baneo/reactivación global, tarjetas por membresía para cambiar estado y plan con vencimiento opcional (mostrando equivalencias `basic_2usd` / `pro_3usd` en Karrito), asignación de estado o plan en aplicaciones sin membresía previa, últimos 15 registros de actividad y resumen de dispositivos sin tokens crudos.
+  - **Reglas de seguridad y confirmación en UI:** botones de baneo y suspensión deshabilitados sobre la cuenta propia del superadministrador en sesión; diálogos de confirmación destructiva nombrando la acción y al usuario (`Banear cuenta` / `Cancelar`, `Suspender acceso` / `Cancelar`), incluyendo aviso explícito sobre `taxiya.profiles` al suspender en `taxiya_pasajeros` o `taxiya_conductores`.
+
 ## Hoja de ruta por fases
 - Fase 0 (completada el 2026-12-05): base del proyecto, skills, documentación en `.agents`, autenticación de superadmin y layout protegido.
 - Fase 1 (completada el 2026-12-05): métricas globales, selector dinámico de aplicaciones, gestión de aplicaciones, localidades y visor de `sync_errors`.
-- Fase 2: gestión de usuarios, suspensiones y planes.
+- Fase 2 (completada el 2026-12-05): listado global de usuarios, ficha de detalle, suspensiones/baneos y administración de suscripciones con protección anti-autobloqueo.
 - Fase 3: publicidad multi-aplicación, compresión WebP menor a 80 KB y reportes para WhatsApp.
 - Fase 4: módulos específicos de TaxiYa, Karrito y notificaciones push FCM.
 - Fase 5: 14 días de operación en paralelo y baja de los paneles individuales anteriores.

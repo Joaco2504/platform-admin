@@ -2,6 +2,8 @@ import { z } from "zod";
 
 const SLUG_REGEX = /^[a-z0-9_]+$/;
 const SEMVER_REGEX = /^\d+\.\d+\.\d+$/;
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const appStatusSchema = z.enum(["active", "maintenance", "disabled"]);
 
@@ -19,7 +21,8 @@ function validateConfigJson(raw: string, ctx: z.RefinementCtx) {
     ) {
       ctx.addIssue({
         code: "custom",
-        message: "La configuración debe ser un objeto JSON válido (por ejemplo {}).",
+        message:
+          "La configuración debe ser un objeto JSON válido (por ejemplo {}).",
       });
     }
   } catch {
@@ -40,6 +43,10 @@ export function parseConfigJson(raw: string): Record<string, unknown> {
     throw new Error("La configuración debe ser un objeto JSON válido.");
   }
   return parsed as Record<string, unknown>;
+}
+
+export function isValidUuid(value: string): boolean {
+  return UUID_REGEX.test(value.trim());
 }
 
 export const appFormSchema = z.object({
@@ -141,3 +148,73 @@ export const toggleLocalityStatusSchema = z.object({
 export const deleteSyncErrorSchema = z.object({
   id: z.string().trim().min(1, "Falta el identificador del error."),
 });
+
+export const setUserStatusSchema = z
+  .object({
+    p_user_id: z
+      .string()
+      .trim()
+      .regex(UUID_REGEX, "El identificador del usuario no es un UUID válido."),
+    p_app_id: z.string().trim().min(1).nullable(),
+    p_status: z.enum(["active", "banned", "suspended", "pending_verification"]),
+  })
+  .superRefine((data, ctx) => {
+    if (data.p_app_id === null) {
+      if (data.p_status !== "active" && data.p_status !== "banned") {
+        ctx.addIssue({
+          code: "custom",
+          path: ["p_status"],
+          message: "Para estado global solo se admite active o banned.",
+        });
+      }
+      return;
+    }
+
+    if (
+      data.p_status !== "active" &&
+      data.p_status !== "suspended" &&
+      data.p_status !== "pending_verification"
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["p_status"],
+        message:
+          "Para estado por aplicación solo se admite active, suspended o pending_verification.",
+      });
+    }
+  });
+
+export type SetUserStatusInput = z.infer<typeof setUserStatusSchema>;
+
+export const setUserSubscriptionSchema = z
+  .object({
+    p_user_id: z
+      .string()
+      .trim()
+      .regex(UUID_REGEX, "El identificador del usuario no es un UUID válido."),
+    p_app_id: z
+      .string()
+      .trim()
+      .min(1, "Elegí una aplicación válida."),
+    p_tier: z.enum(["free", "no_ads", "premium"]),
+    p_expires_at: z.string().trim().nullable().optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.p_tier === "free") {
+      return;
+    }
+    const raw = data.p_expires_at?.trim();
+    if (!raw) {
+      return;
+    }
+    const parsed = new Date(raw);
+    if (Number.isNaN(parsed.getTime())) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["p_expires_at"],
+        message: "Ingresá una fecha de vencimiento válida.",
+      });
+    }
+  });
+
+export type SetUserSubscriptionInput = z.infer<typeof setUserSubscriptionSchema>;

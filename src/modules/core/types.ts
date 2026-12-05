@@ -2,6 +2,16 @@ export type AppStatus = "active" | "maintenance" | "disabled";
 
 export type CorePlanTier = "free" | "no_ads" | "premium";
 
+export type GlobalUserStatus = "active" | "banned";
+
+export type MembershipStatus = "active" | "suspended" | "pending_verification";
+
+export type UserGlobalFilter = "all" | GlobalUserStatus;
+
+export type UserMembershipStatusFilter = "all" | MembershipStatus;
+
+export type UserTierFilter = "all" | CorePlanTier;
+
 export type DashboardDaysRange = 7 | 14 | 30;
 
 export type SyncErrorSchemaFilter =
@@ -96,6 +106,83 @@ export interface AppBreakdown {
   by_version: BreakdownVersionItem[];
   by_locality: BreakdownLocalityItem[];
   by_tier: BreakdownTierItem[];
+}
+
+export interface UserMembershipSummary {
+  id: string;
+  user_id: string;
+  app_id: string;
+  app_name: string;
+  role: string | null;
+  status: MembershipStatus;
+  subscription_tier: CorePlanTier;
+  subscription_expires_at: string | null;
+  last_seen_at: string | null;
+  last_app_version: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CoreUserListItem {
+  id: string;
+  full_name: string | null;
+  email: string | null;
+  phone: string | null;
+  default_locality_id: string | null;
+  default_locality_name: string | null;
+  is_superadmin: boolean;
+  global_status: GlobalUserStatus;
+  created_at: string;
+  updated_at: string;
+  memberships: UserMembershipSummary[];
+  latest_last_seen_at: string | null;
+}
+
+export interface UsersListFilters {
+  appId: string | null;
+  q: string;
+  global: UserGlobalFilter;
+  status: UserMembershipStatusFilter;
+  tier: UserTierFilter;
+  cross: boolean;
+  page: number;
+}
+
+export interface UsersListResult {
+  items: CoreUserListItem[];
+  totalCount: number;
+  bannedCount: number;
+  crossAppCount: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
+export interface UserActivityRecord {
+  activity_date: string;
+  app_id: string;
+  app_name: string;
+  sessions_count: number;
+  app_version: string | null;
+  locality_id: string | null;
+  locality_name: string | null;
+  last_seen_at: string | null;
+}
+
+export interface UserDeviceSummary {
+  app_id: string;
+  app_name: string;
+  platform: string;
+  tokens_count: number;
+  last_updated_at: string | null;
+}
+
+export interface CoreUserDetail {
+  profile: CoreUserListItem;
+  availableApps: AppSelectorOption[];
+  recentActivity: UserActivityRecord[];
+  deviceSummaries: UserDeviceSummary[];
+  totalDeviceTokens: number;
 }
 
 export type QueryResult<T> =

@@ -1,7 +1,13 @@
 import type {
   AppStatus,
+  CorePlanTier,
   DashboardDaysRange,
+  GlobalUserStatus,
+  MembershipStatus,
   SyncErrorSchemaFilter,
+  UserGlobalFilter,
+  UserMembershipStatusFilter,
+  UserTierFilter,
 } from "@/modules/core/types";
 
 export interface SidebarNavItem {
@@ -49,6 +55,8 @@ export const SIDEBAR_NAV_ITEMS: SidebarNavItem[] = [
   },
 ];
 
+export const USERS_PAGE_SIZE = 25;
+
 export const DASHBOARD_DAYS_OPTIONS: {
   value: DashboardDaysRange;
   label: string;
@@ -69,6 +77,59 @@ export const PLAN_TIER_LABELS: Record<string, string> = {
   no_ads: "Sin anuncios (no_ads)",
   premium: "Premium (premium)",
 };
+
+export const PLAN_TIER_SHORT_LABELS: Record<CorePlanTier, string> = {
+  free: "Gratuito",
+  no_ads: "Sin anuncios",
+  premium: "Premium",
+};
+
+export const GLOBAL_USER_STATUS_LABELS: Record<GlobalUserStatus, string> = {
+  active: "Activo",
+  banned: "Baneado",
+};
+
+export const MEMBERSHIP_STATUS_LABELS: Record<MembershipStatus, string> = {
+  active: "Activa",
+  suspended: "Suspendida",
+  pending_verification: "Pendiente",
+};
+
+export const MEMBERSHIP_ROLE_LABELS: Record<string, string> = {
+  user: "Usuario",
+  admin: "Administrador",
+  driver: "Conductor",
+  passenger: "Pasajero",
+};
+
+export const USER_GLOBAL_FILTER_OPTIONS: {
+  value: UserGlobalFilter;
+  label: string;
+}[] = [
+  { value: "all", label: "Todos" },
+  { value: "active", label: "Activos" },
+  { value: "banned", label: "Baneados" },
+];
+
+export const USER_MEMBERSHIP_STATUS_FILTER_OPTIONS: {
+  value: UserMembershipStatusFilter;
+  label: string;
+}[] = [
+  { value: "all", label: "Todos" },
+  { value: "active", label: "Activa" },
+  { value: "suspended", label: "Suspendida" },
+  { value: "pending_verification", label: "Pendiente" },
+];
+
+export const USER_TIER_FILTER_OPTIONS: {
+  value: UserTierFilter;
+  label: string;
+}[] = [
+  { value: "all", label: "Todos" },
+  { value: "free", label: "Gratuito" },
+  { value: "no_ads", label: "Sin anuncios" },
+  { value: "premium", label: "Premium" },
+];
 
 export const SYNC_ERROR_SCHEMA_OPTIONS: {
   value: SyncErrorSchemaFilter;
@@ -115,4 +176,43 @@ export function parseSyncErrorSchemaFilter(
     return value;
   }
   return "all";
+}
+
+export function parseUserGlobalFilter(
+  value: string | null | undefined
+): UserGlobalFilter {
+  if (value === "active" || value === "banned") {
+    return value;
+  }
+  return "all";
+}
+
+export function parseUserMembershipStatusFilter(
+  value: string | null | undefined
+): UserMembershipStatusFilter {
+  if (
+    value === "active" ||
+    value === "suspended" ||
+    value === "pending_verification"
+  ) {
+    return value;
+  }
+  return "all";
+}
+
+export function parseUserTierFilter(
+  value: string | null | undefined
+): UserTierFilter {
+  if (value === "free" || value === "no_ads" || value === "premium") {
+    return value;
+  }
+  return "all";
+}
+
+export function parsePositivePage(value: string | null | undefined): number {
+  const parsed = Number.parseInt(value ?? "1", 10);
+  if (!Number.isFinite(parsed) || parsed < 1) {
+    return 1;
+  }
+  return parsed;
 }
