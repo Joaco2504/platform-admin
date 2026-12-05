@@ -51,6 +51,7 @@ Panel web maestro para administrar usuarios, publicidad multi-aplicación, métr
   - Sin cobro de viajes dentro de la app.
   - Sin comisiones por viaje.
 - Localidades en `core.localities`: solo baja lógica (`is_active = false`), nunca borrado físico para preservar referencias históricas en `core.profiles` y `core.user_activity_daily`.
+- **Regla permanente de jerarquía en módulos operativos por aplicación (`/taxiya`, `/karrito` y futuros módulos):** el orden obligatorio de bloques es siempre **Encabezado -> Tarjetas de indicadores superiores -> Pestañas y tablas/listados operativos -> Gráficos estadísticos al final** (las tablas operativas van siempre arriba de los gráficos).
 
 ## Sistema de diseño Aurora Analytics
 - **Paleta en modo claro (`:root`):**
@@ -90,7 +91,7 @@ Panel web maestro para administrar usuarios, publicidad multi-aplicación, métr
   - `--font-mono`: `@fontsource-variable/jetbrains-mono` (`JetBrains Mono Variable`, pesos `100–800`; identificadores técnicos, versiones, fechas y cifras alineadas con `tabular-nums`).
 - **Iconografía Flaticon (`@flaticon/flaticon-uicons`):**
   - Se importa únicamente la familia `regular-rounded` (`@flaticon/flaticon-uicons/css/regular/rounded.css`) en `src/app/layout.tsx`, sin mezclar estilos outline, solid ni 3D.
-  - Registro tipado de 84 claves semánticas verificadas en `src/lib/design/icons.ts` y componente accesible `<AppIcon />` en `src/components/aurora/app-icon.tsx`.
+  - Registro tipado de 91 claves semánticas verificadas en `src/lib/design/icons.ts` y componente accesible `<AppIcon />` en `src/components/aurora/app-icon.tsx`.
   - **Atribución legal de licencia gratuita:** implementada de forma discreta en el pie de `src/components/layout/admin-drawer.tsx` (`Íconos por Flaticon` hacia `https://www.flaticon.com/uicons` con `target="_blank" rel="noopener noreferrer"`).
 - **Primitivas animadas livianas (referencia React Bits):**
   - Se ejecutó `npx skills find "react bits"` una sola vez: el repositorio oficial `DavidHDev/react-bits` solo publica guías generales de revisión de animaciones (`improve-animations`, `review-animations`, `find-animation-opportunities`, `apple-design`) que se solapan con `impeccable`, y el resto son skills de terceros; no se instaló ninguna skill extra y se usan directamente `https://reactbits.dev/` y `https://github.com/DavidHDev/react-bits` como referencia.
@@ -255,7 +256,7 @@ Panel web maestro para administrar usuarios, publicidad multi-aplicación, métr
   - 0 imports de `lucide-react` en páginas (`src/app/`) y componentes propios; permanece instalado únicamente por los 5 primitivos base de `shadcn/ui` en `src/components/ui/{checkbox,dialog,dropdown-menu,select,sheet}.tsx`.
   - Eliminados archivos y constantes huérfanos heredados (`src/components/core/phase-placeholder.tsx`, `src/components/users/user-status-badges.tsx` y `SIDEBAR_NAV_ITEMS` en `src/modules/core/constants.ts`).
   - Verificadas las 72 clases `fi-rr-*` de `src/lib/design/icons.ts` contra `@flaticon/flaticon-uicons/css/regular/rounded.css` (`0` faltantes), agregada tarjeta móvil `renderMobileCard` a `apps-manager.tsx` (cobertura responsive 100% en todas las tablas) y auditada toda la redacción contra `.agents/guia-redaccion-interfaz-anti-ia.md`.
-- **Rutas listas para producción (100% Aurora Analytics):** `/login`, `/`, `/aplicaciones`, `/aplicaciones/[id]`, `/usuarios`, `/usuarios/[id]`, `/publicidad`, `/localidades`, `/errores-sincronizacion`, `/taxiya`, `/api/ads/upload`, `/api/taxiya/driver-docs` y `/api/taxiya/upload-logo`.
+- **Rutas listas para producción (100% Aurora Analytics):** `/login`, `/`, `/aplicaciones`, `/aplicaciones/[id]`, `/usuarios`, `/usuarios/[id]`, `/publicidad`, `/localidades`, `/errores-sincronizacion`, `/taxiya`, `/karrito`, `/api/ads/upload`, `/api/taxiya/driver-docs` y `/api/taxiya/upload-logo`.
 
 ### Fase 4A — Módulo operativo TaxiYa (`/taxiya`, completada el 2026-12-05)
 - **Inspección en vivo del esquema `taxiya` y buckets:**
@@ -279,6 +280,24 @@ Panel web maestro para administrar usuarios, publicidad multi-aplicación, métr
     - `Soporte`: priorización obligatoria de emergencias abiertas arriba + franja de alerta roja, filtros por estado/emergencias/localidad y modal de detalle con enlace `wa.me`, viaje vinculado (sin tarifas) y cambio de estado (`open | in_review | resolved`).
 - **Íconos agregados a `src/lib/design/icons.ts` (total 84 verificados en `rounded.css`):** `taxi`, `car`, `building`, `headset`, `idBadge`, `document`, `star`, `phone`, `siren`, `map`, `route`, `palette`.
 
+### Fase 4B — Ajuste en `/taxiya` y módulo operativo Karrito (`/karrito`, completada el 2026-12-05)
+- **Ajuste de orden en `/taxiya` (`src/components/taxiya/taxiya-workspace.tsx`):** reordenado para ubicar `TaxiyaTabsNav` y el listado operativo activo inmediatamente debajo de las `MetricCard`, moviendo `TaxiyaTripsChart` al final de la página. Regla fijada permanentemente para todos los módulos por aplicación.
+- **Inspección en vivo del esquema `karrito`:**
+  - `karrito.app_config` (9 claves reales: `{free,basic,pro}_{daily_ai_limit,max_ai_chars,max_lists}`): `key` PK `text`, `value` `text`, `description` `text`, `updated_at` `timestamptz`.
+  - `karrito.users_profile` (52 perfiles; `display_name` y `email` pueden ser nulos en cuentas anónimas; `plan_tier` en `free | basic_2usd | pro_3usd`; `daily_ai_count`, `last_ai_date`, `is_banned`, `city`; nunca se selecciona `fcm_token`).
+  - `karrito.shopping_lists` (50 listas), `karrito.list_items` (321 ítems con `store_category`, `aisle_name`, `is_checked`), `karrito.list_members` (0 filas), `karrito.learned_items` (520 filas con `preferred_store`, `use_count`), `karrito.admin_users` (1 fila).
+- **Navegación (`src/components/layout/admin-drawer.tsx`):** agregado `Karrito` (`/karrito`, ícono `shoppingCart`) en el grupo `Módulos` debajo de `TaxiYa`; `/karrito` consulta siempre el esquema `karrito` sin depender del `?app=` global.
+- **Capa de dominio y acciones (`src/modules/karrito/`):**
+  - `constants.ts`, `types.ts`, `schemas.ts`, `queries.ts` (`getKarritoPageData` con fecha operativa de Argentina para `Consultas IA hoy`, fallback automático a `karrito.learned_items` si `list_items` no tuviera categorías, y sin exponer `fcm_token`) y `actions.ts` (`createKarritoConfigAction`, `updateKarritoConfigAction`, `deleteKarritoConfigAction` protegidas con `requireSuperadminOrThrow()` operando únicamente sobre `karrito.app_config`, sin escrituras sobre `karrito.users_profile` para evitar disparar `trg_karrito_profile_to_core`).
+- **Interfaz Aurora Analytics (`/karrito` y `src/components/karrito/*`):**
+  - Encabezado con enlace `Ver publicidad de Karrito` (`/publicidad?app=karrito`), `RefreshButton` y `Nueva clave` contextual; 4 `MetricCard` (`Consultas IA hoy`, `Listas de compras`, `Ítems cargados`, `Claves de configuración`).
+  - Pestañas operativas (`?tab=configuracion|consumo-ia|listas`) arriba de los gráficos:
+    - `Configuración`: `DataTable` + `SearchInput` + `Pagination` + vista móvil sobre `karrito.app_config`, `ConfigFormDialog` (`Modal` con `key` en solo lectura al editar), `ConfirmationDialog` advirtiendo impacto en la app móvil y nota sobre administración unificada de anuncios en `/publicidad?app=karrito`.
+    - `Consumo de IA`: vista de solo lectura sobre `karrito.users_profile` con búsqueda, filtros por plan (`free`/`basic_2usd`/`pro_3usd`) y actividad IA (`Con uso hoy` / `Con historial de uso`), ordenamiento, `PlanBadge` + clave nativa y acceso `Gestionar usuario` hacia `/usuarios/[id]`.
+    - `Listas`: `DataTable` sobre `karrito.shopping_lists` con propietario (`/usuarios/[id]`), visibilidad (`Compartida` + `share_code` / `Privada`), miembros, progreso de ítems marcados/totales y última actualización AR.
+  - Bloque analítico al final (`karrito-analytics-section.tsx`) en Apache ECharts: barras horizontales redondeadas de categorías de comercio (`store_category`) y evolución diaria de listas creadas/actualizadas con `DateRangeSelector` (`14` / `30` días).
+- **Íconos agregados a `src/lib/design/icons.ts` (total 91 verificados en `rounded.css`):** `shoppingCart`, `listCheck`, `sliders`, `brain`, `tag`, `share`, `key`.
+
 ## Hoja de ruta por fases
 - Fase 0 (completada el 2026-12-05): base del proyecto, skills, documentación en `.agents`, autenticación de superadmin y layout protegido.
 - Fase 1 (completada el 2026-12-05): métricas globales, selector dinámico de aplicaciones, gestión de aplicaciones, localidades y visor de `sync_errors`.
@@ -294,5 +313,6 @@ Panel web maestro para administrar usuarios, publicidad multi-aplicación, métr
   - Fase R5 (completada el 2026-12-05): rediseño analítico de `/localidades` con ranking horizontal Apache ECharts, rediseño operativo de `/errores-sincronizacion` aprovechando `resolved_at`, desinstalación de `recharts`, limpieza de huérfanos y auditoría integral de las 6 secciones.
 - **Fase 4 (módulos específicos y push FCM):**
   - Fase 4A (completada el 2026-12-05): módulo operativo de TaxiYa (`/taxiya`) con revisión de legajos privados (URLs firmadas 60 s), gestión de empresas con logos WebP, moderación de puntos de referencia y soporte priorizado por emergencias.
-  - Fase 4B (pendiente): módulo operativo de Karrito y notificaciones push FCM.
+  - Fase 4B (completada el 2026-12-05): ajuste de orden en `/taxiya` (tablas arriba de gráficos) y módulo operativo de Karrito (`/karrito`) con configuración remota, monitoreo de IA en solo lectura, listas y analítica en Apache ECharts.
+  - Fase 4C (pendiente): notificaciones push FCM.
 - Fase 5: 14 días de operación en paralelo y baja de los paneles individuales anteriores.

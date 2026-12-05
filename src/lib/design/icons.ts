@@ -64,6 +64,15 @@ export const APP_ICONS = {
   route: "fi-rr-route",
   palette: "fi-rr-palette",
 
+  // Karrito
+  shoppingCart: "fi-rr-shopping-cart",
+  listCheck: "fi-rr-list-check",
+  sliders: "fi-rr-settings-sliders",
+  brain: "fi-rr-brain",
+  tag: "fi-rr-tag",
+  share: "fi-rr-share",
+  key: "fi-rr-key",
+
   // Sincronización y estados
   alertTriangle: "fi-rr-triangle-warning",
   xCircle: "fi-rr-cross-circle",

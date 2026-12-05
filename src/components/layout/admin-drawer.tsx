@@ -33,6 +33,7 @@ const DRAWER_NAV_ITEMS: DrawerNavItem[] = [
 
 const DRAWER_MODULE_ITEMS: DrawerNavItem[] = [
   { href: "/taxiya", label: "TaxiYa", icon: "taxi" },
+  { href: "/karrito", label: "Karrito", icon: "shoppingCart" },
 ];
 
 interface DrawerNavListProps {

@@ -222,18 +222,6 @@ export function TaxiyaWorkspace({
         </AnimatedContent>
       </section>
 
-      {/* Gráfico operativo compacto de viajes */}
-      <TaxiyaTripsChart
-        series={data.tripsSeries}
-        tripsDays={tripsDays}
-        localityLabel={localityLabel}
-        totals={{
-          total: summary.tripsInRangeTotal,
-          completed: summary.tripsInRangeCompleted,
-          cancelled: summary.tripsInRangeCancelled,
-        }}
-      />
-
       {/* Pestañas */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <TaxiyaTabsNav
@@ -250,7 +238,7 @@ export function TaxiyaWorkspace({
         />
       </div>
 
-      {/* Contenido de pestaña */}
+      {/* Contenido operativo de pestaña */}
       {currentTab === "conductores" ? (
         <DriversTab
           drivers={data.drivers}
@@ -280,6 +268,18 @@ export function TaxiyaWorkspace({
           localities={data.localities}
         />
       ) : null}
+
+      {/* Gráfico operativo al final, debajo del listado */}
+      <TaxiyaTripsChart
+        series={data.tripsSeries}
+        tripsDays={tripsDays}
+        localityLabel={localityLabel}
+        totals={{
+          total: summary.tripsInRangeTotal,
+          completed: summary.tripsInRangeCompleted,
+          cancelled: summary.tripsInRangeCancelled,
+        }}
+      />
     </div>
   );
 }
