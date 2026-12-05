@@ -26,10 +26,17 @@ Panel web maestro para administrar usuarios, publicidad multi-aplicación, métr
   - `core.app_memberships`: `id`, `user_id`, `app_id`, `role` (`user` | `admin` | `driver` | `passenger`), `status` (`active` | `suspended` | `pending_verification`), `subscription_tier` (`free` | `no_ads` | `premium`), `subscription_expires_at`, `last_seen_at`, `last_app_version`, `created_at`, `updated_at`.
   - `core.user_activity_daily`: `user_id`, `app_id`, `activity_date`, `locality_id`, `app_version`, `sessions_count`, `first_seen_at`, `last_seen_at`.
   - `core.device_tokens`: `id`, `user_id`, `app_id`, `fcm_token` (nunca expuesto en cliente), `platform`, `updated_at`.
-- Formas confirmadas de los RPC de Fase 1 y Fase 2:
+- Columnas confirmadas en tablas de publicidad de `core`:
+  - `core.ad_packages`: `id`, `name`, `description`, `max_apps`, `suggested_price_usd`, `priority_weight`, `is_active`, `created_at` (paquetes iniciales: `una_app`, `red_multiapp`, `red_destacada`).
+  - `core.advertisers`: `id`, `business_name`, `contact_name`, `whatsapp`, `locality_id`, `billing_status` (`active` | `pending` | `paused`), `notes`, `created_at`.
+  - `core.ad_campaigns`: `id`, `advertiser_id`, `package_id`, `title`, `image_url`, `action_type` (`whatsapp` | `url` | `deep_link` | `none`), `action_value`, `placement` (`home_banner` | `interstitial`), `is_house_ad`, `priority_weight`, `agreed_price`, `currency`, `starts_at`, `expires_at`, `is_active`, `created_at`, `legacy_ref`.
+  - `core.ad_campaign_targets`: `id`, `campaign_id`, `app_id`, `locality_id` (`null` = todas las localidades).
+  - `core.ad_metrics_daily`: `campaign_id`, `app_id`, `metric_date`, `impressions`, `clicks`.
+- Formas confirmadas de los RPC de Fase 1, Fase 2 y Fase 3:
   - `get_dashboard_metrics(p_app_id)`: objeto JSON `{ date_ar, app_filter, active_last_1h, dau, wau, mau, stickiness_pct, retention_7d_pct, cross_app_users, ads_30d: { impressions, clicks, ctr_pct, active_revenue_usd, expiring_in_5_days } }`.
   - `get_activity_series(p_days, p_app_id)`: arreglo de `{ activity_date, active_users, total_sessions }`.
   - `get_app_breakdown(p_days, p_app_id)`: `{ by_version: [{ app_version, users }], by_locality: [{ locality_id, users }], by_tier: [{ subscription_tier, users }] }`.
+  - `get_ads_report(p_days, p_app_id)`: arreglo de filas de rendimiento publicitario por campaña en el rango y aplicación seleccionados.
   - `admin_set_user_status(p_user_id, p_status, p_app_id)`: aplica estado global (`active` | `banned` con `p_app_id = null`) o por aplicación (`active` | `suspended` | `pending_verification` con `p_app_id`).
   - `admin_set_subscription(p_user_id, p_app_id, p_tier, p_expires_at)`: asigna plan (`free` | `no_ads` | `premium`) y vencimiento opcional (`null` para `free`).
 
@@ -80,7 +87,7 @@ Panel web maestro para administrar usuarios, publicidad multi-aplicación, métr
 
 ## Dependencias instaladas (costo cero / código abierto)
 - Runtime: `next@16.5.0`, `react@19.3.1`, `react-dom@19.3.1`, `@supabase/supabase-js`, `@supabase/ssr`, `recharts`, `@tanstack/react-table` (v9 `useTable` + `tableFeatures`), `zod`, `react-hook-form`, `@hookform/resolvers`, `lucide-react`, `browser-image-compression`, `next-themes`, `geist`, `server-only`, `@base-ui/react`, `class-variance-authority`, `cn`.
-- UI (`shadcn/ui`, estilo `base-nova`): `alert`, `alert-dialog`, `badge`, `button`, `card`, `dialog`, `dropdown-menu`, `input`, `label`, `select`, `separator`, `sheet`, `switch`, `table`, `textarea`.
+- UI (`shadcn/ui`, estilo `base-nova`): `alert`, `alert-dialog`, `badge`, `button`, `card`, `checkbox`, `dialog`, `dropdown-menu`, `input`, `label`, `select`, `separator`, `sheet`, `switch`, `table`, `textarea`.
 
 ## Estructura y decisiones implementadas
 
@@ -118,10 +125,25 @@ Panel web maestro para administrar usuarios, publicidad multi-aplicación, métr
   - `/usuarios/[id]` (`src/app/(protected)/usuarios/[id]/page.tsx` + `src/components/users/user-detail-manager.tsx`): encabezado con baneo/reactivación global, tarjetas por membresía para cambiar estado y plan con vencimiento opcional (mostrando equivalencias `basic_2usd` / `pro_3usd` en Karrito), asignación de estado o plan en aplicaciones sin membresía previa, últimos 15 registros de actividad y resumen de dispositivos sin tokens crudos.
   - **Reglas de seguridad y confirmación en UI:** botones de baneo y suspensión deshabilitados sobre la cuenta propia del superadministrador en sesión; diálogos de confirmación destructiva nombrando la acción y al usuario (`Banear cuenta` / `Cancelar`, `Suspender acceso` / `Cancelar`), incluyendo aviso explícito sobre `taxiya.profiles` al suspender en `taxiya_pasajeros` o `taxiya_conductores`.
 
+### Fase 3 (completada el 2026-12-05)
+- **Capa de datos y compresión WebP (`src/modules/core/ads-*.ts`):**
+  - `ads-types.ts`, `ads-constants.ts` (incluyendo `buildCampaignWhatsAppReport` y `buildWhatsAppUrl`), `ads-schemas.ts` (Zod para paquetes, anunciantes y campañas), `ads-queries.ts` (`getAdsPageData` combinando `core.get_ads_report(p_days, p_app_id)` con `ad_campaigns`, `ad_campaign_targets`, `advertisers`, `ad_packages`, `apps` y `localities`).
+  - `ads-image-compress.ts`: compresión en navegador con `browser-image-compression` a `image/webp` menor a 80 KB (objetivo inicial `0.078` MB, máximo `1200` px para `home_banner` y `1440` px para `interstitial`, hasta 3 pasadas descendentes en calidad/dimensión antes de informar que conviene simplificar el diseño).
+  - `ads-storage.ts`: validación de firma binaria RIFF/WEBP, límite de respaldo en servidor de 100 KB y limpieza best-effort de archivos únicamente cuando pertenecen al bucket `core_public` de este proyecto (sin tocar `taxiya_public`, `karrito` ni URLs externas).
+- **Endpoint de subida (`src/app/api/ads/upload/route.ts`):** `POST /api/ads/upload` protegido con `requireSuperadminOrThrow()`, valida `image/webp`, magic bytes y `<= 100 KB`, sube a `core_public` bajo `campaigns/<uuid>.webp` con `cacheControl: "31536000"`. `src/proxy.ts` excluye `/api/` del redirect HTML a `/login` para devolver JSON `401/403` ante sesión vencida.
+- **Server Actions (`src/modules/core/actions/ads.ts`):** protegidas con `requireSuperadminOrThrow()` y cliente admin, revalidando `/publicidad` y `/`:
+  - Campañas: `createCampaignAction`, `updateCampaignAction` (reemplazo limpio y deduplicado de `ad_campaign_targets` sin violar `idx_ad_targets_unique` + limpieza de imagen anterior en `core_public`), `toggleCampaignActiveAction`, `deleteCampaignAction`.
+  - Anunciantes: `createAdvertiserAction`, `updateAdvertiserAction`, `changeAdvertiserBillingStatusAction`.
+  - Paquetes: `createAdPackageAction`, `updateAdPackageAction`, `toggleAdPackageActiveAction` (solo baja lógica, sin borrado físico).
+- **Vistas y componentes (`/publicidad`):**
+  - `src/app/(protected)/publicidad/page.tsx` con pestañas sincronizadas por `?tab=campanas|anunciantes|paquetes`, filtro global `?app=`, rango `?days=7|14|30`, 4 tarjetas de resumen y alerta con filtro rápido `?expiring=1` cuando hay campañas activas con `days_left <= 5`.
+  - `src/components/ads/{ads-tabs-nav,campaigns-tab,campaign-form-dialog,advertisers-tab,advertiser-form-dialog,packages-tab,package-form-dialog}.tsx`: tablas TanStack Table v9, subida con compresión WebP y comparativa original vs. comprimido, botón `Copiar reporte` para WhatsApp, enlaces `wa.me` y confirmaciones destructivas.
+  - `next.config.ts`: `images: { unoptimized: true }` para renderizar creativos WebP sin consumir cuota de Vercel Image Optimization.
+
 ## Hoja de ruta por fases
 - Fase 0 (completada el 2026-12-05): base del proyecto, skills, documentación en `.agents`, autenticación de superadmin y layout protegido.
 - Fase 1 (completada el 2026-12-05): métricas globales, selector dinámico de aplicaciones, gestión de aplicaciones, localidades y visor de `sync_errors`.
 - Fase 2 (completada el 2026-12-05): listado global de usuarios, ficha de detalle, suspensiones/baneos y administración de suscripciones con protección anti-autobloqueo.
-- Fase 3: publicidad multi-aplicación, compresión WebP menor a 80 KB y reportes para WhatsApp.
+- Fase 3 (completada el 2026-12-05): publicidad multi-aplicación, paquetes, anunciantes, campañas con compresión WebP menor a 80 KB en `core_public` y reportes para WhatsApp.
 - Fase 4: módulos específicos de TaxiYa, Karrito y notificaciones push FCM.
 - Fase 5: 14 días de operación en paralelo y baja de los paneles individuales anteriores.
