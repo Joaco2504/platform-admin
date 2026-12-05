@@ -9,6 +9,7 @@ export const APP_ICONS = {
   apps: "fi-rr-apps",
   users: "fi-rr-users",
   ads: "fi-rr-megaphone",
+  bell: "fi-rr-bell",
   localities: "fi-rr-map-marker",
   syncErrors: "fi-rr-cloud-exclamation",
   menu: "fi-rr-menu-burger",
@@ -69,9 +70,17 @@ export const APP_ICONS = {
   listCheck: "fi-rr-list-check",
   sliders: "fi-rr-settings-sliders",
   brain: "fi-rr-brain",
-  tag: "fi-rr-tag",
+  tag: "fi-rr-tags",
   share: "fi-rr-share",
   key: "fi-rr-key",
+
+  // Notificaciones push
+  send: "fi-rr-paper-plane",
+  flask: "fi-rr-flask",
+  code: "fi-rr-code-simple",
+  broom: "fi-rr-broom",
+  smartphone: "fi-rr-smartphone",
+  target: "fi-rr-bullseye-arrow",
 
   // Sincronización y estados
   alertTriangle: "fi-rr-triangle-warning",

@@ -256,7 +256,7 @@ Panel web maestro para administrar usuarios, publicidad multi-aplicación, métr
   - 0 imports de `lucide-react` en páginas (`src/app/`) y componentes propios; permanece instalado únicamente por los 5 primitivos base de `shadcn/ui` en `src/components/ui/{checkbox,dialog,dropdown-menu,select,sheet}.tsx`.
   - Eliminados archivos y constantes huérfanos heredados (`src/components/core/phase-placeholder.tsx`, `src/components/users/user-status-badges.tsx` y `SIDEBAR_NAV_ITEMS` en `src/modules/core/constants.ts`).
   - Verificadas las 72 clases `fi-rr-*` de `src/lib/design/icons.ts` contra `@flaticon/flaticon-uicons/css/regular/rounded.css` (`0` faltantes), agregada tarjeta móvil `renderMobileCard` a `apps-manager.tsx` (cobertura responsive 100% en todas las tablas) y auditada toda la redacción contra `.agents/guia-redaccion-interfaz-anti-ia.md`.
-- **Rutas listas para producción (100% Aurora Analytics):** `/login`, `/`, `/aplicaciones`, `/aplicaciones/[id]`, `/usuarios`, `/usuarios/[id]`, `/publicidad`, `/localidades`, `/errores-sincronizacion`, `/taxiya`, `/karrito`, `/api/ads/upload`, `/api/taxiya/driver-docs` y `/api/taxiya/upload-logo`.
+- **Rutas listas para producción (100% Aurora Analytics):** `/login`, `/`, `/aplicaciones`, `/aplicaciones/[id]`, `/usuarios`, `/usuarios/[id]`, `/publicidad`, `/notificaciones`, `/localidades`, `/errores-sincronizacion`, `/taxiya`, `/karrito`, `/api/ads/upload`, `/api/taxiya/driver-docs` y `/api/taxiya/upload-logo`.
 
 ### Fase 4A — Módulo operativo TaxiYa (`/taxiya`, completada el 2026-12-05)
 - **Inspección en vivo del esquema `taxiya` y buckets:**
@@ -298,6 +298,24 @@ Panel web maestro para administrar usuarios, publicidad multi-aplicación, métr
   - Bloque analítico al final (`karrito-analytics-section.tsx`) en Apache ECharts: barras horizontales redondeadas de categorías de comercio (`store_category`) y evolución diaria de listas creadas/actualizadas con `DateRangeSelector` (`14` / `30` días).
 - **Íconos agregados a `src/lib/design/icons.ts` (total 91 verificados en `rounded.css`):** `shoppingCart`, `listCheck`, `sliders`, `brain`, `tag`, `share`, `key`.
 
+### Fase 4C — Módulo de notificaciones push multi-proyecto FCM (`/notificaciones`, completada el 2026-12-05)
+- **Inspección en vivo de `core` y `taxiya`:**
+  - `core.apps.config`: verificado `{"firebase_key": "taxiya"}` en `taxiya_pasajeros` y `taxiya_conductores`, y `{"firebase_key": "karrito"}` en `karrito`.
+  - `core.push_logs`: confirmadas columnas reales (`id`, `sent_by`, `app_id`, `locality_id`, `title`, `body`, `data`, `targeted_tokens`, `sent_count`, `failed_count`, `pruned_tokens`, `status`, `error_summary`, `created_at`) y restricción `push_logs_status_check` (`completed | partial | failed | dry_run`).
+  - `core.device_tokens`: confirmadas columnas (`id`, `user_id`, `app_id`, `fcm_token`, `platform`, `updated_at`; sin `created_at`). Nunca se expone `fcm_token` al cliente.
+- **Conector multi-proyecto `firebase-admin` (`src/lib/firebase/admin.ts`, `import "server-only"`):**
+  - Instalado `firebase-admin` (oficial, Apache-2.0) y documentadas las 6 variables vacías en `.env.example` (`FIREBASE_TAXIYA_{PROJECT_ID,CLIENT_EMAIL,PRIVATE_KEY}` y `FIREBASE_KARRITO_{PROJECT_ID,CLIENT_EMAIL,PRIVATE_KEY}`) sin modificar `.env.local`.
+  - Resuelve la clave Firebase leyendo `core.apps.config.firebase_key` (respaldo `TAXIYA` para las apps de TaxiYa o `app_id` normalizado a mayúsculas), lee `FIREBASE_<KEY>_{PROJECT_ID,CLIENT_EMAIL,PRIVATE_KEY}`, normaliza saltos `\n` / comillas en la clave PEM y reutiliza instancias nombradas de `firebase-admin/app` (`getApps()` / `initializeApp(..., projectKey)`).
+  - Expone `getFirebaseConfigStatus(apps)` (sin secretos) y `getFirebaseMessagingForKey(firebaseKey)`. Verificada inicialización simultánea de `TAXIYA` y `KARRITO`.
+- **Navegación (`src/components/layout/admin-drawer.tsx`):** agregado `Notificaciones` (`/notificaciones`, ícono `bell`) debajo de `Publicidad` en la navegación global preservando `?app=`.
+- **Capa de datos y Server Actions (`src/modules/core/push-{types,schemas,queries}.ts` y `src/modules/core/actions/push.ts`):**
+  - Resolución segura de audiencia en servidor: filtra `core.device_tokens` por aplicación, localidad (`core.profiles.default_locality_id`) y plan opcional (`core.app_memberships.subscription_tier`); excluye siempre `core.profiles.global_status = 'banned'`, `core.app_memberships.status = 'suspended'` y opcionalmente `taxiya.profiles.notify_promos = false` (activo por defecto); deduplica por `(app_id, fcm_token)`.
+  - `previewPushAudienceAction`: protegida con `requireSuperadminOrThrow()`, devuelve solo conteos agregados, desglose por app y estado de credenciales Firebase.
+  - `sendPushCampaignAction`: protegida con `requireSuperadminOrThrow()` + Zod (`title` 1–80, `body` 1–240, `data` JSON plano string-string). En `dryRun = true` guarda `status = 'dry_run'` sin llamar a FCM; en envío real agrupa por `firebaseKey`, despacha lotes de hasta 500 tokens con `sendEachForMulticast`, depura automáticamente de `core.device_tokens` los tokens rechazados con `messaging/registration-token-not-registered` o `messaging/invalid-registration-token` (`pruned_tokens`), registra la auditoría completa en `core.push_logs` y revalida `/notificaciones`.
+- **Interfaz operativa (`/notificaciones` y `src/components/push/*`):**
+  - Orden operativo Aurora Analytics: encabezado con `RefreshButton` -> 4 `MetricCard` (`Dispositivos registrados`, `Envíos realizados`, `Entregas exitosas (30 días)`, `Tokens depurados (30 días)`) -> compositor + vista previa móvil y panel de audiencia en vivo (`ConfirmationDialog` para envíos reales, ejecución directa en simulación y alerta ámbar por credenciales faltantes) -> historial `core.push_logs` en `DataTable` con buscador, filtro por estado, `Pagination`, vista móvil y `Modal` de detalle con JSON en `JetBrains Mono` -> gráfico compacto Apache ECharts de entregas frente a fallos al final.
+- **Íconos agregados a `src/lib/design/icons.ts` (total 98 verificados en `rounded.css`, `0` faltantes):** `bell`, `send`, `flask`, `code`, `broom`, `smartphone`, `target` (y corregido `tag` a `fi-rr-tags`).
+
 ## Hoja de ruta por fases
 - Fase 0 (completada el 2026-12-05): base del proyecto, skills, documentación en `.agents`, autenticación de superadmin y layout protegido.
 - Fase 1 (completada el 2026-12-05): métricas globales, selector dinámico de aplicaciones, gestión de aplicaciones, localidades y visor de `sync_errors`.
@@ -314,5 +332,5 @@ Panel web maestro para administrar usuarios, publicidad multi-aplicación, métr
 - **Fase 4 (módulos específicos y push FCM):**
   - Fase 4A (completada el 2026-12-05): módulo operativo de TaxiYa (`/taxiya`) con revisión de legajos privados (URLs firmadas 60 s), gestión de empresas con logos WebP, moderación de puntos de referencia y soporte priorizado por emergencias.
   - Fase 4B (completada el 2026-12-05): ajuste de orden en `/taxiya` (tablas arriba de gráficos) y módulo operativo de Karrito (`/karrito`) con configuración remota, monitoreo de IA en solo lectura, listas y analítica en Apache ECharts.
-  - Fase 4C (pendiente): notificaciones push FCM.
+  - Fase 4C (completada el 2026-12-05): módulo centralizado de notificaciones push FCM multi-proyecto (`/notificaciones`) con audiencia segura en servidor, modo simulación, limpieza automática de tokens inválidos e historial auditable en `core.push_logs`.
 - Fase 5: 14 días de operación en paralelo y baja de los paneles individuales anteriores.

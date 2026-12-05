@@ -22,6 +22,7 @@ const DRAWER_NAV_ITEMS: DrawerNavItem[] = [
   { href: "/aplicaciones", label: "Aplicaciones", icon: "apps" },
   { href: "/usuarios", label: "Usuarios", icon: "users" },
   { href: "/publicidad", label: "Publicidad", icon: "ads" },
+  { href: "/notificaciones", label: "Notificaciones", icon: "bell" },
   { href: "/localidades", label: "Localidades", icon: "localities" },
   {
     href: "/errores-sincronizacion",
