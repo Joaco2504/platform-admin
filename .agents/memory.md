@@ -52,21 +52,53 @@ Panel web maestro para administrar usuarios, publicidad multi-aplicación, métr
   - Sin comisiones por viaje.
 - Localidades en `core.localities`: solo baja lógica (`is_active = false`), nunca borrado físico para preservar referencias históricas en `core.profiles` y `core.user_activity_daily`.
 
-## Paleta visual base
-- Modo claro:
-  - Fondo: `#F8FAFC`
-  - Tarjetas: `#FFFFFF`
-  - Borde: `#E2E8F0`
-  - Primario: `#F59E0B`
-  - Secundario: `#0284C7`
-  - Texto: `#0F172A` (principal) / `#475569` (secundario)
-- Modo oscuro:
-  - Fondo: `#0B0F19`
-  - Tarjetas: `#151C2C`
-  - Borde: `#263147`
-  - Primario: `#FBBF24`
-  - Secundario: `#38BDF8`
-  - Texto: `#F1F5F9` (principal) / `#94A3B8` (secundario)
+## Sistema de diseño Aurora Analytics
+- **Paleta en modo claro (`:root`):**
+  - Fondo general: `#F5F4FF`
+  - Superficie principal: `#FFFFFF`
+  - Superficie secundaria: `#F0EFFB`
+  - Texto principal: `#18213B`
+  - Texto secundario: `#64718B`
+  - Bordes: `#E3E3F2`
+  - Color primario: `#6657F5` (foreground `#FFFFFF`)
+  - Primario secundario: `#A99BFF`
+  - Turquesa: `#20C9A7`
+  - Ámbar: `#FF9F43`
+  - Azul informativo: `#2797E8`
+  - Éxito: `#20B987`
+  - Advertencia: `#F4A340`
+  - Error / destructivo: `#E65C70`
+- **Paleta en modo oscuro (`.dark`):**
+  - Fondo general: `#0B1020`
+  - Superficie principal: `#151D31`
+  - Superficie secundaria: `#1B2740`
+  - Texto principal: `#F4F7FF`
+  - Texto secundario: `#9AAAC5`
+  - Bordes: `#293650`
+  - Color primario: `#8B7CFF` (foreground `#0B1020`)
+  - Primario secundario: `#6657F5`
+  - Turquesa: `#20D9C2`
+  - Ámbar: `#FFB454`
+  - Azul informativo: `#38A9F5`
+  - Éxito: `#32D6A2`
+  - Advertencia: `#FFC06B`
+  - Error / destructivo: `#FF7185`
+- **Tokens globales (`src/app/globals.css`):** variables mapeadas a `shadcn/ui` y tokens semánticos propios (`--aurora-*`, radios `--radius-*`, sombras diferenciadas por tema `--aurora-shadow-xs..lg`, duraciones `--duration-fast|normal|slow`, curva `--ease-aurora` y regla global `@media (prefers-reduced-motion: reduce)`).
+- **Tipografías autoalojadas (Fontsource Variable, sin dependencia de Google Fonts en build):**
+  - `--font-display`: `@fontsource-variable/manrope` (`Manrope Variable`, pesos `200–800`; títulos principales ExtraBold, encabezados y métricas Bold, indicadores Semibold).
+  - `--font-sans`: `@fontsource-variable/inter` (`Inter Variable`, pesos `100–900`; navegación Medium, textos descriptivos Regular, etiquetas y botones Semibold).
+  - `--font-mono`: `@fontsource-variable/jetbrains-mono` (`JetBrains Mono Variable`, pesos `100–800`; identificadores técnicos, versiones, fechas y cifras alineadas con `tabular-nums`).
+- **Iconografía Flaticon (`@flaticon/flaticon-uicons`):**
+  - Se importa únicamente la familia `regular-rounded` (`@flaticon/flaticon-uicons/css/regular/rounded.css`) en `src/app/layout.tsx`, sin mezclar estilos outline, solid ni 3D.
+  - Registro tipado de 52 claves semánticas verificadas en `src/lib/design/icons.ts` y componente accesible `<AppIcon />` en `src/components/aurora/app-icon.tsx`.
+  - **Requisito legal de atribución:** `@flaticon/flaticon-uicons` requiere atribución visible a Flaticon para uso comercial gratuito; debe colocarse de forma discreta en el pie del Drawer en **Fase R1**.
+- **Primitivas animadas livianas (referencia React Bits):**
+  - Se ejecutó `npx skills find "react bits"` una sola vez: el repositorio oficial `DavidHDev/react-bits` solo publica guías generales de revisión de animaciones (`improve-animations`, `review-animations`, `find-animation-opportunities`, `apple-design`) que se solapan con `impeccable`, y el resto son skills de terceros; no se instaló ninguna skill extra y se usan directamente `https://reactbits.dev/` y `https://github.com/DavidHDev/react-bits` como referencia.
+  - Primitivas livianas React 19 + Tailwind v4 en `src/components/aurora/motion/` (sin WebGL/`three`/`ogl`/`pixi.js`), todas respetando `prefers-reduced-motion` vía `usePrefersReducedMotion`: `CountUp`, `AnimatedContent`, `FadeContent` y `SpotlightSurface`.
+- **Motor de gráficos Apache ECharts (`echarts@6.1.0`):**
+  - Configuración modular en `src/lib/charts/echarts-setup.ts` (`echarts/core` + `LineChart`, `BarChart`, `PieChart`, `ScatterChart`, `HeatmapChart`, `GridComponent`, `TooltipComponent`, `LegendComponent`, `MarkLineComponent`, `TitleComponent`, `DatasetComponent`, `VisualMapComponent`, `CanvasRenderer`).
+  - Temas `auroraLight` y `auroraDark` registrados en `src/lib/charts/aurora-themes.ts` con paleta exacta Aurora Analytics, tipografías `Manrope`/`Inter`/`JetBrains Mono`, ejes discretos, grilla horizontal tenue y tooltips con contraste verificado.
+  - Componente reutilizable `src/components/aurora/echart.tsx` sincronizado con `next-themes`, `ResizeObserver`, `prefers-reduced-motion`, estados `loading`/`empty` y limpieza de instancia (`.dispose()`) al desmontar.
 
 ## Skills instaladas en `.agents/skills`
 - `find-skills`
@@ -87,7 +119,7 @@ Panel web maestro para administrar usuarios, publicidad multi-aplicación, métr
   - Ruta local: `.agents/skills/supabase-postgres-best-practices`
 
 ## Dependencias instaladas (costo cero / código abierto)
-- Runtime: `next@16.5.0`, `react@19.3.1`, `react-dom@19.3.1`, `@supabase/supabase-js`, `@supabase/ssr`, `recharts`, `@tanstack/react-table` (v9 `useTable` + `tableFeatures`), `zod`, `react-hook-form`, `@hookform/resolvers`, `lucide-react`, `browser-image-compression`, `next-themes`, `geist`, `server-only`, `@base-ui/react`, `class-variance-authority`, `cn`.
+- Runtime: `next@16.5.0`, `react@19.3.1`, `react-dom@19.3.1`, `@supabase/supabase-js`, `@supabase/ssr`, `echarts@6.1.0`, `recharts` (temporal hasta limpieza en Fase R5), `@tanstack/react-table` (v9 `useTable` + `tableFeatures`), `zod`, `react-hook-form`, `@hookform/resolvers`, `@flaticon/flaticon-uicons@3.3.1`, `lucide-react` (temporal durante migración R1–R5), `@fontsource-variable/manrope`, `@fontsource-variable/inter`, `@fontsource-variable/jetbrains-mono`, `browser-image-compression`, `next-themes`, `server-only`, `@base-ui/react`, `class-variance-authority`, `cn`.
 - UI (`shadcn/ui`, estilo `base-nova`): `alert`, `alert-dialog`, `badge`, `button`, `card`, `checkbox`, `dialog`, `dropdown-menu`, `input`, `label`, `popover`, `select`, `separator`, `sheet`, `switch`, `table`, `textarea`.
 
 ## Estructura y decisiones implementadas
@@ -152,11 +184,24 @@ Panel web maestro para administrar usuarios, publicidad multi-aplicación, métr
   - `updateUserProfileNameAction` en `src/modules/core/actions/users.ts`: protegida con `requireSuperadminOrThrow()`, validada con Zod (1 a 60 caracteres sin espacios vacíos), invoca `core.admin_update_profile_name(p_user_id, p_full_name)` y revalida `/usuarios`, `/usuarios/[id]` y `/`.
   - `src/components/users/{users-table,inline-name-editor,membership-quick-popover}.tsx`: rediseño a 4 columnas limpias con avatar de iniciales, edición inline de nombre (`Enter`/`Escape`), popovers interactivos por membresía para cambiar plan/vencimiento/estado (con equivalencias `basic_2usd` / `pro_3usd` en Karrito), botón `+` para asignar una aplicación nueva y confirmación destructiva con aviso de `taxiya.profiles` al suspender en TaxiYa (bloqueada sobre la cuenta propia del superadmin).
 
+### Fase R0 (completada el 2026-12-05)
+- **Tokens Aurora Analytics y tipografías locales:** reemplazo completo de la paleta ámbar/celeste anterior en `src/app/globals.css` por los tokens claro/oscuro de Aurora Analytics, radios, sombras, transiciones y `@media (prefers-reduced-motion: reduce)`; carga local de `@fontsource-variable/manrope`, `@fontsource-variable/inter`, `@fontsource-variable/jetbrains-mono` y `@flaticon/flaticon-uicons/css/regular/rounded.css` en `src/app/layout.tsx` (eliminando `geist`).
+- **Iconografía Flaticon:** registro tipado `src/lib/design/icons.ts` con 52 claves semánticas verificadas en `rounded.css` y componente `<AppIcon />` en `src/components/aurora/app-icon.tsx`. Atribución obligatoria a Flaticon pendiente de ubicar en el pie del Drawer en Fase R1.
+- **Primitivas animadas livianas (React Bits):** `use-reduced-motion.ts`, `count-up.tsx` (`CountUp`), `animated-content.tsx` (`AnimatedContent` y `FadeContent`) y `spotlight-surface.tsx` (`SpotlightSurface`) en `src/components/aurora/motion/`.
+- **Motor Apache ECharts:** `src/lib/charts/echarts-setup.ts`, `src/lib/charts/aurora-themes.ts` (`auroraLight` y `auroraDark`) y `src/components/aurora/echart.tsx` (`<EChart />`). Se mantiene `recharts` instalado hasta Fase R5 para no romper `/` ni `/publicidad`.
+
 ## Hoja de ruta por fases
 - Fase 0 (completada el 2026-12-05): base del proyecto, skills, documentación en `.agents`, autenticación de superadmin y layout protegido.
 - Fase 1 (completada el 2026-12-05): métricas globales, selector dinámico de aplicaciones, gestión de aplicaciones, localidades y visor de `sync_errors`.
 - Fase 2 (completada el 2026-12-05): listado global de usuarios, ficha de detalle, suspensiones/baneos y administración de suscripciones con protección anti-autobloqueo.
 - Fase 3 (completada el 2026-12-05): publicidad multi-aplicación, paquetes, anunciantes, campañas con compresión WebP menor a 80 KB en `core_public` y reportes para WhatsApp.
 - Fase 3.5 (completada el 2026-12-05): refinamiento visual con `impeccable`, rediseño de gráficos en `/` y `/publicidad`, búsqueda en tiempo real y edición rápida en línea de nombres y membresías en `/usuarios`.
+- **Plan de rediseño Aurora Analytics (Fases R0 a R5):**
+  - Fase R0 (completada el 2026-12-05): fundación de tokens Aurora Analytics, fuentes Fontsource locales, iconografía Flaticon `regular-rounded`, primitivas livianas de React Bits y motor modular Apache ECharts.
+  - Fase R1: shell de navegación Aurora Analytics (cabecera + Drawer con atribución discreta a Flaticon en el pie) y pantalla `/login`.
+  - Fase R2: rediseño del tablero principal `/` con métricas `CountUp`, superficies Aurora y gráficos Apache ECharts.
+  - Fase R3: rediseño de `/usuarios` y `/usuarios/[id]`.
+  - Fase R4: rediseño de `/publicidad` con reportes visuales en Apache ECharts.
+  - Fase R5: rediseño de `/aplicaciones`, `/localidades`, `/errores-sincronizacion`, auditoría final y desinstalación de `recharts` / limpieza de íconos legados.
 - Fase 4: módulos específicos de TaxiYa, Karrito y notificaciones push FCM.
 - Fase 5: 14 días de operación en paralelo y baja de los paneles individuales anteriores.
