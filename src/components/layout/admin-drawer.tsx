@@ -31,6 +31,10 @@ const DRAWER_NAV_ITEMS: DrawerNavItem[] = [
   },
 ];
 
+const DRAWER_MODULE_ITEMS: DrawerNavItem[] = [
+  { href: "/taxiya", label: "TaxiYa", icon: "taxi" },
+];
+
 interface DrawerNavListProps {
   recentSyncErrorsCount: number | null;
   onNavigate: () => void;
@@ -56,50 +60,92 @@ function DrawerNavList({
       aria-label="Navegación principal"
       className="flex flex-1 flex-col gap-1 p-3"
     >
-      {DRAWER_NAV_ITEMS.map((item) => {
-        const isActive =
-          item.href === "/"
-            ? pathname === "/"
-            : pathname === item.href || pathname.startsWith(`${item.href}/`);
-        const hasSyncBadge =
-          item.showSyncBadge &&
-          typeof recentSyncErrorsCount === "number" &&
-          recentSyncErrorsCount > 0;
+      <div className="flex flex-col gap-1">
+        {DRAWER_NAV_ITEMS.map((item) => {
+          const isActive =
+            item.href === "/"
+              ? pathname === "/"
+              : pathname === item.href || pathname.startsWith(`${item.href}/`);
+          const hasSyncBadge =
+            item.showSyncBadge &&
+            typeof recentSyncErrorsCount === "number" &&
+            recentSyncErrorsCount > 0;
 
-        return (
-          <Link
-            key={item.href}
-            href={buildHref(item.href)}
-            onClick={onNavigate}
-            aria-current={isActive ? "page" : undefined}
-            className={cn(
-              "group flex items-center justify-between gap-2.5 rounded-xl px-3 py-2.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              isActive
-                ? "bg-[color-mix(in_srgb,var(--aurora-primary)_13%,transparent)] font-semibold text-primary"
-                : "font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"
-            )}
-          >
-            <span className="flex min-w-0 items-center gap-3">
-              <AppIcon
-                name={item.icon}
-                size="md"
-                className={cn(
-                  isActive
-                    ? "text-primary"
-                    : "text-muted-foreground group-hover:text-foreground"
-                )}
-              />
-              <span className="truncate">{item.label}</span>
-            </span>
-
-            {hasSyncBadge ? (
-              <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--aurora-error)_16%,transparent)] px-1.5 py-0.5 font-mono text-[11px] font-semibold text-[#B83248] tabular-nums dark:text-[#FF8A9B]">
-                {recentSyncErrorsCount > 99 ? "99+" : recentSyncErrorsCount}
+          return (
+            <Link
+              key={item.href}
+              href={buildHref(item.href)}
+              onClick={onNavigate}
+              aria-current={isActive ? "page" : undefined}
+              className={cn(
+                "group flex items-center justify-between gap-2.5 rounded-xl px-3 py-2.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                isActive
+                  ? "bg-[color-mix(in_srgb,var(--aurora-primary)_13%,transparent)] font-semibold text-primary"
+                  : "font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"
+              )}
+            >
+              <span className="flex min-w-0 items-center gap-3">
+                <AppIcon
+                  name={item.icon}
+                  size="md"
+                  className={cn(
+                    isActive
+                      ? "text-primary"
+                      : "text-muted-foreground group-hover:text-foreground"
+                  )}
+                />
+                <span className="truncate">{item.label}</span>
               </span>
-            ) : null}
-          </Link>
-        );
-      })}
+
+              {hasSyncBadge ? (
+                <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--aurora-error)_16%,transparent)] px-1.5 py-0.5 font-mono text-[11px] font-semibold text-[#B83248] tabular-nums dark:text-[#FF8A9B]">
+                  {recentSyncErrorsCount > 99 ? "99+" : recentSyncErrorsCount}
+                </span>
+              ) : null}
+            </Link>
+          );
+        })}
+      </div>
+
+      <div className="mt-3 border-t border-border/80 pt-3">
+        <p className="px-3 pb-1.5 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+          Módulos
+        </p>
+        <div className="flex flex-col gap-1">
+          {DRAWER_MODULE_ITEMS.map((item) => {
+            const isActive =
+              pathname === item.href || pathname.startsWith(`${item.href}/`);
+
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={onNavigate}
+                aria-current={isActive ? "page" : undefined}
+                className={cn(
+                  "group flex items-center justify-between gap-2.5 rounded-xl px-3 py-2.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  isActive
+                    ? "bg-[color-mix(in_srgb,var(--aurora-primary)_13%,transparent)] font-semibold text-primary"
+                    : "font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"
+                )}
+              >
+                <span className="flex min-w-0 items-center gap-3">
+                  <AppIcon
+                    name={item.icon}
+                    size="md"
+                    className={cn(
+                      isActive
+                        ? "text-primary"
+                        : "text-muted-foreground group-hover:text-foreground"
+                    )}
+                  />
+                  <span className="truncate">{item.label}</span>
+                </span>
+              </Link>
+            );
+          })}
+        </div>
+      </div>
     </nav>
   );
 }

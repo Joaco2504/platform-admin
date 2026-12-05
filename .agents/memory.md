@@ -90,7 +90,7 @@ Panel web maestro para administrar usuarios, publicidad multi-aplicación, métr
   - `--font-mono`: `@fontsource-variable/jetbrains-mono` (`JetBrains Mono Variable`, pesos `100–800`; identificadores técnicos, versiones, fechas y cifras alineadas con `tabular-nums`).
 - **Iconografía Flaticon (`@flaticon/flaticon-uicons`):**
   - Se importa únicamente la familia `regular-rounded` (`@flaticon/flaticon-uicons/css/regular/rounded.css`) en `src/app/layout.tsx`, sin mezclar estilos outline, solid ni 3D.
-  - Registro tipado de 72 claves semánticas verificadas en `src/lib/design/icons.ts` y componente accesible `<AppIcon />` en `src/components/aurora/app-icon.tsx`.
+  - Registro tipado de 84 claves semánticas verificadas en `src/lib/design/icons.ts` y componente accesible `<AppIcon />` en `src/components/aurora/app-icon.tsx`.
   - **Atribución legal de licencia gratuita:** implementada de forma discreta en el pie de `src/components/layout/admin-drawer.tsx` (`Íconos por Flaticon` hacia `https://www.flaticon.com/uicons` con `target="_blank" rel="noopener noreferrer"`).
 - **Primitivas animadas livianas (referencia React Bits):**
   - Se ejecutó `npx skills find "react bits"` una sola vez: el repositorio oficial `DavidHDev/react-bits` solo publica guías generales de revisión de animaciones (`improve-animations`, `review-animations`, `find-animation-opportunities`, `apple-design`) que se solapan con `impeccable`, y el resto son skills de terceros; no se instaló ninguna skill extra y se usan directamente `https://reactbits.dev/` y `https://github.com/DavidHDev/react-bits` como referencia.
@@ -255,7 +255,29 @@ Panel web maestro para administrar usuarios, publicidad multi-aplicación, métr
   - 0 imports de `lucide-react` en páginas (`src/app/`) y componentes propios; permanece instalado únicamente por los 5 primitivos base de `shadcn/ui` en `src/components/ui/{checkbox,dialog,dropdown-menu,select,sheet}.tsx`.
   - Eliminados archivos y constantes huérfanos heredados (`src/components/core/phase-placeholder.tsx`, `src/components/users/user-status-badges.tsx` y `SIDEBAR_NAV_ITEMS` en `src/modules/core/constants.ts`).
   - Verificadas las 72 clases `fi-rr-*` de `src/lib/design/icons.ts` contra `@flaticon/flaticon-uicons/css/regular/rounded.css` (`0` faltantes), agregada tarjeta móvil `renderMobileCard` a `apps-manager.tsx` (cobertura responsive 100% en todas las tablas) y auditada toda la redacción contra `.agents/guia-redaccion-interfaz-anti-ia.md`.
-- **Rutas listas para producción (100% Aurora Analytics):** `/login`, `/`, `/aplicaciones`, `/aplicaciones/[id]`, `/usuarios`, `/usuarios/[id]`, `/publicidad`, `/localidades`, `/errores-sincronizacion` y `/api/ads/upload`.
+- **Rutas listas para producción (100% Aurora Analytics):** `/login`, `/`, `/aplicaciones`, `/aplicaciones/[id]`, `/usuarios`, `/usuarios/[id]`, `/publicidad`, `/localidades`, `/errores-sincronizacion`, `/taxiya`, `/api/ads/upload`, `/api/taxiya/driver-docs` y `/api/taxiya/upload-logo`.
+
+### Fase 4A — Módulo operativo TaxiYa (`/taxiya`, completada el 2026-12-05)
+- **Inspección en vivo del esquema `taxiya` y buckets:**
+  - `taxiya.landmarks`: `landmarks_status_check` acepta `pending | approved | rejected`; `landmarks_category_check` acepta `health | education | commerce | transport | neighborhood | public_space | personal`. Coordenadas PostGIS `geography(Point,4326)` decodificadas en TypeScript puro desde EWKB hexadecimal (`decodeEwkbPoint`) para enlaces a Google Maps sin RPC adicional.
+  - `taxiya.support_tickets`: `support_tickets_status_check` acepta `open | in_review | resolved`; `category` sin restricción `CHECK` (texto libre).
+  - `taxiya.profiles`: `profiles_account_status_check` acepta `pending | active | suspended | revoked`; nunca se selecciona ni expone `fcm_token`.
+  - `taxiya.trips`: `trips_status_check` acepta `searching | accepted | arriving | in_progress | completed | cancelled`.
+  - Storage verificado: `taxiya_private` (`public: false`) almacena rutas relativas `<user_id>/{selfie,license_front,license_back,municipal_permit}.png`; `taxiya_public` (`public: true`) almacena URLs públicas de `cars/...` y los nuevos logotipos en `companies/<uuid>.webp`.
+  - Localidades activas en `taxiya.localities`: Belén (empresas privadas + independientes) y Andalgalá (solo independientes).
+- **Navegación y capa de datos (`src/components/layout/admin-drawer.tsx`, `src/modules/taxiya/`):**
+  - Agregado grupo separado `Módulos` en `AdminDrawer` con acceso a `/taxiya` (`taxi`); `/taxiya` consulta siempre el esquema `taxiya` sin bloquearse ante `?app=` y filtra internamente por `?locality=all|<uuid>`, `?days=14|30` y `?tab=conductores|empresas|puntos|soporte`.
+  - `src/modules/taxiya/{constants,types,schemas,storage,logo-compress,queries,actions}.ts`: reglas inamovibles preservadas (cero tarifas, cobros ni comisiones de viaje), normalización segura de rutas de storage, compresión cliente WebP `< 80 KB` para logos y Server Actions protegidas con `requireSuperadminOrThrow()`.
+- **Endpoints protegidos:**
+  - `POST /api/taxiya/driver-docs` (`src/app/api/taxiya/driver-docs/route.ts`): validado con `requireSuperadminOrThrow()`, genera URLs firmadas temporales de 60 segundos (`createSignedUrl(path, 60)`) sobre `taxiya_private` con `Cache-Control: no-store` y resuelve `car_photo_url` de `taxiya_public`.
+  - `POST /api/taxiya/upload-logo` (`src/app/api/taxiya/upload-logo/route.ts`): validado con `requireSuperadminOrThrow()`, verifica `image/webp`, firma RIFF/WEBP y `<= 100 KB`, sube a `taxiya_public/companies/<uuid>.webp` y limpia el logotipo reemplazado en `updateTaxiCompanyAction`.
+- **Interfaz Aurora Analytics (`/taxiya` y `src/components/taxiya/*`):**
+  - Encabezado con selector de `taxiya.localities`, `RefreshButton`, botón contextual `Nueva empresa`, 5 `MetricCard` (`Conductores en línea`, `Legajos pendientes`, `Habilitaciones por vencer`, `Puntos por aprobar`, `Tickets abiertos` con alerta de emergencias), gráfico compacto Apache ECharts `TaxiyaTripsChart` (`14` / `30` días) y 4 pestañas en `DataTable` + `Pagination` + vistas móviles:
+    - `Conductores`: filtros por estado, empresa/independiente y habilitación por vencer/vencida; `DriverReviewModal` con documentos privados firmados por 60 s + botón `Renovar vistas` + zoom ampliable, edición de empresa y vencimiento municipal, moderación vía `core.admin_set_user_status(..., 'taxiya_conductores')` (y soporte para `revoked` asegurando `suspended` en `core.app_memberships` y `revoked` en `taxiya.profiles`) con bloqueo anti-autobloqueo.
+    - `Empresas`: gestión de `taxiya.taxi_companies` con logotipo WebP, color HEX, nota informativa no bloqueante en localidades de solo independientes (Andalgalá) y baja lógica con `ConfirmationDialog`.
+    - `Puntos de referencia`: moderación (`Aprobar`/`Rechazar`), edición de nombre/categoría (`landmarks_category_check`), enlace a Google Maps por EWKB y eliminación con `ConfirmationDialog`.
+    - `Soporte`: priorización obligatoria de emergencias abiertas arriba + franja de alerta roja, filtros por estado/emergencias/localidad y modal de detalle con enlace `wa.me`, viaje vinculado (sin tarifas) y cambio de estado (`open | in_review | resolved`).
+- **Íconos agregados a `src/lib/design/icons.ts` (total 84 verificados en `rounded.css`):** `taxi`, `car`, `building`, `headset`, `idBadge`, `document`, `star`, `phone`, `siren`, `map`, `route`, `palette`.
 
 ## Hoja de ruta por fases
 - Fase 0 (completada el 2026-12-05): base del proyecto, skills, documentación en `.agents`, autenticación de superadmin y layout protegido.
@@ -270,5 +292,7 @@ Panel web maestro para administrar usuarios, publicidad multi-aplicación, métr
   - Fase R3 (completada el 2026-12-05): rediseño integral de Usuarios (`/usuarios` y `/usuarios/[id]`) sobre `DataTable` en 5 columnas, buscador/filtros Aurora, edición rápida en línea, popovers/modales de membresía, `ConfirmationDialog` y notificaciones `sonner`.
   - Fase R4 (completada el 2026-12-05): rediseño de Aplicaciones (`/aplicaciones` y detalle `/aplicaciones/[id]`) con métricas reales enriquecidas y rediseño integral de Publicidad (`/publicidad`) con gráfico de doble eje Y en Apache ECharts, `finishCampaignAction` y pestañas sobre `DataTable`/`Modal`/`sonner`.
   - Fase R5 (completada el 2026-12-05): rediseño analítico de `/localidades` con ranking horizontal Apache ECharts, rediseño operativo de `/errores-sincronizacion` aprovechando `resolved_at`, desinstalación de `recharts`, limpieza de huérfanos y auditoría integral de las 6 secciones.
-- Fase 4: módulos específicos de TaxiYa, Karrito y notificaciones push FCM.
+- **Fase 4 (módulos específicos y push FCM):**
+  - Fase 4A (completada el 2026-12-05): módulo operativo de TaxiYa (`/taxiya`) con revisión de legajos privados (URLs firmadas 60 s), gestión de empresas con logos WebP, moderación de puntos de referencia y soporte priorizado por emergencias.
+  - Fase 4B (pendiente): módulo operativo de Karrito y notificaciones push FCM.
 - Fase 5: 14 días de operación en paralelo y baja de los paneles individuales anteriores.

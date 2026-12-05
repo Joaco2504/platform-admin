@@ -48,9 +48,21 @@ export const APP_ICONS = {
   upload: "fi-rr-cloud-upload",
   copy: "fi-rr-copy",
 
-  // Localidades
+  // Localidades y TaxiYa
   mapPin: "fi-rr-marker",
   globe: "fi-rr-globe",
+  taxi: "fi-rr-taxi",
+  car: "fi-rr-car-side",
+  building: "fi-rr-building",
+  headset: "fi-rr-headset",
+  idBadge: "fi-rr-id-badge",
+  document: "fi-rr-document",
+  star: "fi-rr-star",
+  phone: "fi-rr-phone-call",
+  siren: "fi-rr-siren-on",
+  map: "fi-rr-map",
+  route: "fi-rr-route",
+  palette: "fi-rr-palette",
 
   // Sincronización y estados
   alertTriangle: "fi-rr-triangle-warning",
