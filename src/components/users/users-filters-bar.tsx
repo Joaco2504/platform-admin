@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { RotateCcw, Search } from "lucide-react";
+import { Loader2, RotateCcw, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -26,57 +26,74 @@ import type {
 } from "@/modules/core/types";
 
 interface UsersFiltersBarProps {
-  q: string;
+  searchValue: string;
+  onSearchValueChange: (value: string) => void;
   global: UserGlobalFilter;
   status: UserMembershipStatusFilter;
   tier: UserTierFilter;
   cross: boolean;
   hasActiveFilters: boolean;
+  onClearAllFilters: () => void;
 }
 
 export function UsersFiltersBar({
-  q,
+  searchValue,
+  onSearchValueChange,
   global,
   status,
   tier,
   cross,
   hasActiveFilters,
+  onClearAllFilters,
 }: UsersFiltersBarProps) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const [searchValue, setSearchValue] = React.useState(q);
+  const [isPending, startTransition] = React.useTransition();
 
-  function pushUpdatedParams(updates: Record<string, string | null>) {
-    const params = new URLSearchParams(searchParams.toString());
-    params.delete("page");
+  const currentUrlQ = (searchParams.get("q") ?? "").trim();
 
-    for (const [key, value] of Object.entries(updates)) {
-      if (!value || value === "all") {
-        params.delete(key);
-      } else {
-        params.set(key, value);
+  const pushUpdatedParams = React.useCallback(
+    (updates: Record<string, string | null>) => {
+      const params = new URLSearchParams(searchParams.toString());
+      params.delete("page");
+
+      for (const [key, value] of Object.entries(updates)) {
+        if (!value || value === "all") {
+          params.delete(key);
+        } else {
+          params.set(key, value);
+        }
       }
+
+      const query = params.toString();
+      const targetUrl = query ? `${pathname}?${query}` : pathname;
+      startTransition(() => {
+        router.replace(targetUrl, { scroll: false });
+      });
+    },
+    [pathname, router, searchParams]
+  );
+
+  // Debounce de 300 ms para búsqueda en tiempo real sin disparos redundantes.
+  React.useEffect(() => {
+    const normalized = searchValue.trim();
+    if (normalized === currentUrlQ) {
+      return;
     }
 
-    const query = params.toString();
-    router.replace(query ? `${pathname}?${query}` : pathname);
-  }
+    const timer = window.setTimeout(() => {
+      pushUpdatedParams({ q: normalized || null });
+    }, 300);
 
-  function handleSearchSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    pushUpdatedParams({ q: searchValue.trim() || null });
-  }
+    return () => window.clearTimeout(timer);
+  }, [searchValue, currentUrlQ, pushUpdatedParams]);
 
-  function handleClearAll() {
-    setSearchValue("");
-    const params = new URLSearchParams();
-    const currentApp = searchParams.get("app");
-    if (currentApp && currentApp !== "all") {
-      params.set("app", currentApp);
+  function handleClearSearch() {
+    onSearchValueChange("");
+    if (currentUrlQ !== "") {
+      pushUpdatedParams({ q: null });
     }
-    const query = params.toString();
-    router.replace(query ? `${pathname}?${query}` : pathname);
   }
 
   const globalLabel =
@@ -90,35 +107,47 @@ export function UsersFiltersBar({
     "Todos";
 
   return (
-    <div className="rounded-xl border border-border bg-card p-4 space-y-3">
+    <div className="space-y-3 rounded-xl border border-border bg-card p-4">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-        <form
-          onSubmit={handleSearchSubmit}
-          className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-end"
-        >
-          <div className="w-full sm:max-w-sm space-y-1">
-            <Label htmlFor="users-search" className="text-xs text-muted-foreground">
-              Buscar usuario
-            </Label>
-            <div className="relative">
+        <div className="w-full space-y-1 lg:max-w-sm">
+          <Label
+            htmlFor="users-search"
+            className="text-xs text-muted-foreground"
+          >
+            Buscar usuario
+          </Label>
+          <div className="relative">
+            {isPending ? (
+              <Loader2
+                className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 animate-spin text-primary"
+                aria-hidden="true"
+              />
+            ) : (
               <Search
                 className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
                 aria-hidden="true"
               />
-              <Input
-                id="users-search"
-                value={searchValue}
-                onChange={(event) => setSearchValue(event.target.value)}
-                placeholder="Nombre, correo o teléfono"
-                className="pl-8"
-              />
-            </div>
+            )}
+            <Input
+              id="users-search"
+              value={searchValue}
+              onChange={(event) => onSearchValueChange(event.target.value)}
+              placeholder="Nombre, correo o teléfono"
+              className="pr-8 pl-8"
+              autoComplete="off"
+            />
+            {searchValue.length > 0 ? (
+              <button
+                type="button"
+                aria-label="Limpiar búsqueda"
+                onClick={handleClearSearch}
+                className="absolute top-1/2 right-2 -translate-y-1/2 rounded-sm p-0.5 text-muted-foreground transition-colors hover:text-foreground"
+              >
+                <X className="size-3.5" />
+              </button>
+            ) : null}
           </div>
-
-          <Button type="submit" size="sm">
-            Buscar
-          </Button>
-        </form>
+        </div>
 
         <div className="flex flex-wrap items-end gap-3">
           <div className="space-y-1">
@@ -235,7 +264,7 @@ export function UsersFiltersBar({
             type="button"
             variant="outline"
             size="xs"
-            onClick={handleClearAll}
+            onClick={onClearAllFilters}
           >
             <RotateCcw className="size-3" aria-hidden="true" />
             <span>Limpiar filtros</span>

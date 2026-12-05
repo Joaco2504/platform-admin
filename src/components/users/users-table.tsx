@@ -9,12 +9,28 @@ import {
   useTable,
 } from "@tanstack/react-table";
 import {
+  AlertCircle,
   ArrowUpRight,
+  Ban,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Loader2,
   RotateCcw,
   ShieldCheck,
 } from "lucide-react";
+import { cn } from "cn";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -25,31 +41,60 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { GlobalStatusBadge } from "@/components/users/user-status-badges";
+import { InlineNameEditor } from "@/components/users/inline-name-editor";
 import {
-  MEMBERSHIP_STATUS_LABELS,
-  PLAN_TIER_SHORT_LABELS,
-} from "@/modules/core/constants";
-import { formatDateTimeAR, formatIntegerAR } from "@/modules/core/formatters";
-import type { CoreUserListItem, UsersListResult } from "@/modules/core/types";
+  AssignAppQuickPopover,
+  MembershipQuickPopover,
+  type SuspendRequest,
+} from "@/components/users/membership-quick-popover";
+import { setUserStatusAction } from "@/modules/core/actions/users";
+import {
+  formatCompactDateTimeAR,
+  formatIntegerAR,
+  getUserInitials,
+} from "@/modules/core/formatters";
+import type {
+  AppSelectorOption,
+  CoreUserListItem,
+  UsersListResult,
+} from "@/modules/core/types";
+import { TAXIYA_APP_IDS } from "@/modules/taxiya/constants";
 
 const features = tableFeatures({});
 const columnHelper = createColumnHelper<typeof features, CoreUserListItem>();
 
+function isTaxiyaApp(appId: string): boolean {
+  return (TAXIYA_APP_IDS as readonly string[]).includes(appId);
+}
+
 interface UsersTableProps {
   result: UsersListResult;
+  availableApps: AppSelectorOption[];
+  currentAdminUserId: string;
   hasActiveFilters: boolean;
   activeAppId: string | null;
+  onClearAllFilters: () => void;
 }
 
 export function UsersTable({
   result,
+  availableApps,
+  currentAdminUserId,
   hasActiveFilters,
   activeAppId,
+  onClearAllFilters,
 }: UsersTableProps) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+
+  const [pendingSuspend, setPendingSuspend] =
+    React.useState<SuspendRequest | null>(null);
+  const [feedback, setFeedback] = React.useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
+  const [isMutating, startTransition] = React.useTransition();
 
   const buildDetailHref = React.useCallback(
     (userId: string) => {
@@ -72,14 +117,30 @@ export function UsersTable({
     router.push(query ? `${pathname}?${query}` : pathname);
   }
 
-  function handleResetFilters() {
-    const params = new URLSearchParams();
-    if (activeAppId) {
-      params.set("app", activeAppId);
-    }
-    const query = params.toString();
-    router.replace(query ? `${pathname}?${query}` : pathname);
+  function confirmSuspend() {
+    if (!pendingSuspend) return;
+    const req = pendingSuspend;
+    setFeedback(null);
+
+    startTransition(async () => {
+      const actionResult = await setUserStatusAction({
+        p_user_id: req.userId,
+        p_app_id: req.appId,
+        p_status: "suspended",
+      });
+
+      setFeedback(
+        actionResult.ok
+          ? { type: "success", text: actionResult.message }
+          : { type: "error", text: actionResult.error }
+      );
+      setPendingSuspend(null);
+    });
   }
+
+  const handleSuccessFeedback = React.useCallback((message: string) => {
+    setFeedback({ type: "success", text: message });
+  }, []);
 
   const columns = React.useMemo(
     () =>
@@ -89,103 +150,120 @@ export function UsersTable({
           header: "Usuario",
           cell: ({ row }) => {
             const user = row.original;
-            const displayName = user.full_name?.trim() || "Sin nombre";
-            const contact =
-              user.email?.trim() || user.phone?.trim() || "Sin contacto";
+            const initials = getUserInitials(
+              user.full_name,
+              user.email,
+              user.phone
+            );
+            const contact = [user.email?.trim(), user.phone?.trim()]
+              .filter(Boolean)
+              .join(" · ");
+
             return (
-              <div className="min-w-44 space-y-0.5">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <Link
-                    href={buildDetailHref(user.id)}
-                    className="font-medium text-foreground hover:text-primary hover:underline"
-                  >
-                    {displayName}
-                  </Link>
-                  {user.is_superadmin ? (
-                    <Badge className="gap-1 bg-primary text-primary-foreground text-[11px]">
-                      <ShieldCheck className="size-3" aria-hidden="true" />
-                      Superadmin
-                    </Badge>
-                  ) : null}
+              <div className="flex min-w-56 items-center gap-3">
+                <div
+                  className={cn(
+                    "flex size-9 shrink-0 items-center justify-center rounded-full text-xs font-semibold",
+                    user.global_status === "banned"
+                      ? "bg-destructive/15 text-destructive"
+                      : user.is_superadmin
+                        ? "bg-primary/20 text-foreground ring-1 ring-primary/50"
+                        : "bg-muted text-foreground"
+                  )}
+                  aria-hidden="true"
+                >
+                  {initials}
                 </div>
-                <p className="truncate text-xs text-muted-foreground">
-                  {contact}
-                </p>
-                {user.email && user.phone ? (
-                  <p className="truncate font-mono text-[11px] text-muted-foreground">
-                    {user.phone}
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <InlineNameEditor
+                      userId={user.id}
+                      initialName={user.full_name}
+                      onSuccess={handleSuccessFeedback}
+                    />
+                    {user.is_superadmin ? (
+                      <Badge className="gap-1 bg-primary text-primary-foreground text-[10px]">
+                        <ShieldCheck className="size-2.5" aria-hidden="true" />
+                        Superadmin
+                      </Badge>
+                    ) : null}
+                    {user.global_status === "banned" ? (
+                      <Badge variant="destructive" className="gap-1 text-[10px]">
+                        <Ban className="size-2.5" aria-hidden="true" />
+                        Baneado
+                      </Badge>
+                    ) : null}
+                  </div>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {contact || "Sin correo ni teléfono"}
                   </p>
-                ) : null}
+                </div>
               </div>
             );
           },
-        }),
-        columnHelper.accessor("global_status", {
-          header: "Estado global",
-          cell: (info) => <GlobalStatusBadge status={info.getValue()} />,
         }),
         columnHelper.display({
           id: "memberships",
-          header: "Aplicaciones y membresías",
+          header: "Membresías",
           cell: ({ row }) => {
-            const memberships = row.original.memberships;
-            if (memberships.length === 0) {
-              return (
-                <span className="text-xs text-muted-foreground">
-                  Sin membresías
-                </span>
-              );
-            }
-            return (
-              <div className="flex flex-wrap gap-1.5">
-                {memberships.map((membership) => {
-                  const isSuspended = membership.status === "suspended";
-                  const isPending =
-                    membership.status === "pending_verification";
-                  const statusLabel = MEMBERSHIP_STATUS_LABELS[membership.status];
-                  const tierLabel =
-                    PLAN_TIER_SHORT_LABELS[membership.subscription_tier];
+            const user = row.original;
+            const userName =
+              user.full_name?.trim() ||
+              user.email?.trim() ||
+              user.phone?.trim() ||
+              "este usuario";
+            const isOwnAccount = user.id === currentAdminUserId;
+            const assignedIds = new Set(user.memberships.map((m) => m.app_id));
+            const unassignedApps = availableApps.filter(
+              (app) => !assignedIds.has(app.id)
+            );
 
-                  return (
-                    <Badge
-                      key={membership.id || membership.app_id}
-                      variant={isSuspended ? "destructive" : "outline"}
-                      className={
-                        isPending
-                          ? "border-primary/60 text-foreground font-normal"
-                          : "font-normal"
-                      }
-                    >
-                      <span className="font-medium">{membership.app_name}</span>
-                      <span className="mx-1 opacity-50">/</span>
-                      <span>{statusLabel}</span>
-                      <span className="mx-1 opacity-50">/</span>
-                      <span>{tierLabel}</span>
-                    </Badge>
-                  );
-                })}
+            return (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {user.memberships.map((membership) => (
+                  <MembershipQuickPopover
+                    key={membership.id || membership.app_id}
+                    userId={user.id}
+                    userName={userName}
+                    membership={membership}
+                    isOwnAccount={isOwnAccount}
+                    onSuccess={handleSuccessFeedback}
+                    onRequestSuspend={setPendingSuspend}
+                  />
+                ))}
+                {user.memberships.length === 0 ? (
+                  <span className="text-xs text-muted-foreground">
+                    Sin membresías
+                  </span>
+                ) : null}
+                <AssignAppQuickPopover
+                  userId={user.id}
+                  userName={userName}
+                  unassignedApps={unassignedApps}
+                  isOwnAccount={isOwnAccount}
+                  onSuccess={handleSuccessFeedback}
+                  onRequestSuspend={setPendingSuspend}
+                />
               </div>
             );
           },
         }),
         columnHelper.display({
-          id: "locality",
-          header: "Localidad",
-          cell: ({ row }) => (
-            <span className="text-xs text-muted-foreground">
-              {row.original.default_locality_name || "Sin localidad"}
-            </span>
-          ),
-        }),
-        columnHelper.accessor("latest_last_seen_at", {
-          header: "Última actividad",
-          cell: (info) => (
-            <span className="whitespace-nowrap text-xs tabular-nums text-muted-foreground">
-              {info.getValue()
-                ? formatDateTimeAR(info.getValue())
-                : "Sin actividad"}
-            </span>
-          ),
+          id: "context",
+          header: "Localidad y actividad",
+          cell: ({ row }) => {
+            const user = row.original;
+            return (
+              <div className="min-w-36 space-y-0.5 text-xs">
+                <p className="font-medium text-foreground">
+                  {user.default_locality_name || "Sin localidad"}
+                </p>
+                <p className="tabular-nums text-muted-foreground">
+                  {formatCompactDateTimeAR(user.latest_last_seen_at)}
+                </p>
+              </div>
+            );
+          },
         }),
         columnHelper.display({
           id: "actions",
@@ -193,7 +271,12 @@ export function UsersTable({
           cell: ({ row }) => (
             <div className="flex justify-end">
               <Link href={buildDetailHref(row.original.id)}>
-                <Button type="button" variant="outline" size="xs">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="xs"
+                  className="text-muted-foreground hover:text-foreground"
+                >
                   <span>Ver ficha</span>
                   <ArrowUpRight className="size-3.5" aria-hidden="true" />
                 </Button>
@@ -202,7 +285,12 @@ export function UsersTable({
           ),
         }),
       ]),
-    [buildDetailHref]
+    [
+      availableApps,
+      buildDetailHref,
+      currentAdminUserId,
+      handleSuccessFeedback,
+    ]
   );
 
   const table = useTable({
@@ -216,100 +304,161 @@ export function UsersTable({
   const endRow = Math.min(result.page * result.pageSize, result.totalCount);
 
   return (
-    <div className="rounded-xl border border-border bg-card">
-      <Table>
-        <TableHeader>
-          {table.getHeaderGroups().map((headerGroup) => (
-            <TableRow key={headerGroup.id}>
-              {headerGroup.headers.map((header) => (
-                <TableHead key={header.id}>
-                  {header.isPlaceholder ? null : (
-                    <table.FlexRender header={header} />
-                  )}
-                </TableHead>
-              ))}
-            </TableRow>
-          ))}
-        </TableHeader>
-        <TableBody>
-          {table.getRowModel().rows.length === 0 ? (
-            <TableRow>
-              <TableCell colSpan={columns.length} className="h-36 text-center">
-                <div className="flex flex-col items-center justify-center gap-2 py-4">
-                  <p className="text-sm font-medium text-foreground">
-                    {hasActiveFilters
-                      ? "No se encontraron usuarios con los filtros activos"
-                      : activeAppId
-                        ? "No hay usuarios con membresía en esta aplicación"
-                        : "Todavía no hay usuarios registrados"}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    {hasActiveFilters
-                      ? "Probá cambiar la búsqueda o quitar los filtros de estado, plan o multi-aplicación."
-                      : activeAppId
-                        ? "Cambiá el selector superior a Todas las aplicaciones para ver el listado completo."
-                        : "Cuando se creen cuentas en las aplicaciones aparecerán en esta tabla."}
-                  </p>
-                  {hasActiveFilters ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="xs"
-                      onClick={handleResetFilters}
-                    >
-                      <RotateCcw className="size-3" aria-hidden="true" />
-                      <span>Limpiar filtros</span>
-                    </Button>
-                  ) : null}
-                </div>
-              </TableCell>
-            </TableRow>
+    <div className="space-y-3">
+      {feedback ? (
+        <Alert variant={feedback.type === "error" ? "destructive" : "default"}>
+          {feedback.type === "error" ? (
+            <AlertCircle className="size-4" />
           ) : (
-            table.getRowModel().rows.map((row) => (
-              <TableRow key={row.id}>
-                {row.getAllCells().map((cell) => (
-                  <TableCell key={cell.id}>
-                    <table.FlexRender cell={cell} />
-                  </TableCell>
+            <CheckCircle2 className="size-4 text-secondary" />
+          )}
+          <AlertDescription>{feedback.text}</AlertDescription>
+        </Alert>
+      ) : null}
+
+      <div className="rounded-xl border border-border bg-card">
+        <Table>
+          <TableHeader>
+            {table.getHeaderGroups().map((headerGroup) => (
+              <TableRow key={headerGroup.id}>
+                {headerGroup.headers.map((header) => (
+                  <TableHead key={header.id}>
+                    {header.isPlaceholder ? null : (
+                      <table.FlexRender header={header} />
+                    )}
+                  </TableHead>
                 ))}
               </TableRow>
-            ))
-          )}
-        </TableBody>
-      </Table>
+            ))}
+          </TableHeader>
+          <TableBody>
+            {table.getRowModel().rows.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={columns.length} className="h-36 text-center">
+                  <div className="flex flex-col items-center justify-center gap-2 py-4">
+                    <p className="text-sm font-medium text-foreground">
+                      {hasActiveFilters
+                        ? "No se encontraron usuarios con los filtros activos"
+                        : activeAppId
+                          ? "No hay usuarios con membresía en esta aplicación"
+                          : "Todavía no hay usuarios registrados"}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {hasActiveFilters
+                        ? "Probá cambiar la búsqueda o quitar los filtros de estado, plan o multi-aplicación."
+                        : activeAppId
+                          ? "Cambiá el selector superior a Todas las aplicaciones para ver el listado completo."
+                          : "Cuando se creen cuentas en las aplicaciones aparecerán en esta tabla."}
+                    </p>
+                    {hasActiveFilters ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="xs"
+                        onClick={onClearAllFilters}
+                      >
+                        <RotateCcw className="size-3" aria-hidden="true" />
+                        <span>Limpiar filtros</span>
+                      </Button>
+                    ) : null}
+                  </div>
+                </TableCell>
+              </TableRow>
+            ) : (
+              table.getRowModel().rows.map((row) => (
+                <TableRow key={row.id}>
+                  {row.getAllCells().map((cell) => (
+                    <TableCell key={cell.id}>
+                      <table.FlexRender cell={cell} />
+                    </TableCell>
+                  ))}
+                </TableRow>
+              ))
+            )}
+          </TableBody>
+        </Table>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-2.5 text-xs text-muted-foreground">
-        <span className="tabular-nums">
-          Mostrando {formatIntegerAR(startRow)} a {formatIntegerAR(endRow)} de{" "}
-          {formatIntegerAR(result.totalCount)} perfiles
-        </span>
-
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-2.5 text-xs text-muted-foreground">
           <span className="tabular-nums">
-            Página {result.page} de {result.totalPages}
+            Mostrando {formatIntegerAR(startRow)} a {formatIntegerAR(endRow)} de{" "}
+            {formatIntegerAR(result.totalCount)} perfiles
           </span>
-          <Button
-            type="button"
-            variant="outline"
-            size="xs"
-            disabled={result.page <= 1}
-            onClick={() => goToPage(result.page - 1)}
-          >
-            <ChevronLeft className="size-3.5" aria-hidden="true" />
-            <span>Anterior</span>
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="xs"
-            disabled={result.page >= result.totalPages}
-            onClick={() => goToPage(result.page + 1)}
-          >
-            <span>Siguiente</span>
-            <ChevronRight className="size-3.5" aria-hidden="true" />
-          </Button>
+
+          <div className="flex items-center gap-2">
+            <span className="tabular-nums">
+              Página {result.page} de {result.totalPages}
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              disabled={result.page <= 1}
+              onClick={() => goToPage(result.page - 1)}
+            >
+              <ChevronLeft className="size-3.5" aria-hidden="true" />
+              <span>Anterior</span>
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              disabled={result.page >= result.totalPages}
+              onClick={() => goToPage(result.page + 1)}
+            >
+              <span>Siguiente</span>
+              <ChevronRight className="size-3.5" aria-hidden="true" />
+            </Button>
+          </div>
         </div>
       </div>
+
+      {/* Confirmación destructiva para suspensión rápida */}
+      <AlertDialog
+        open={Boolean(pendingSuspend)}
+        onOpenChange={(isOpen) => {
+          if (!isOpen && !isMutating) {
+            setPendingSuspend(null);
+          }
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              ¿Suspender el acceso de &ldquo;{pendingSuspend?.userName}&rdquo; en{" "}
+              {pendingSuspend?.appName}?
+            </AlertDialogTitle>
+            <AlertDialogDescription className="space-y-2">
+              <span className="block">
+                El usuario quedará suspendido en {pendingSuspend?.appName} hasta
+                que vuelvas a activar su membresía.
+              </span>
+              {pendingSuspend?.appId && isTaxiyaApp(pendingSuspend.appId) ? (
+                <span className="block font-medium text-foreground">
+                  En versiones anteriores de TaxiYa la suspensión también
+                  desactiva taxiya.profiles.
+                </span>
+              ) : null}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isMutating}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={isMutating}
+              onClick={confirmSuspend}
+            >
+              {isMutating ? (
+                <>
+                  <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                  Suspendiendo
+                </>
+              ) : (
+                "Suspender acceso"
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

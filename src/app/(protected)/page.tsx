@@ -19,6 +19,7 @@ import {
   type BreakdownRow,
 } from "@/components/dashboard/breakdown-card";
 import { DaysRangeSelector } from "@/components/dashboard/days-range-selector";
+import { PlansDonutCard } from "@/components/dashboard/plans-donut-card";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -30,11 +31,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { requireSuperadmin } from "@/lib/auth/require-superadmin";
-import {
-  PLAN_TIER_LABELS,
-  parseAppFilter,
-  parseDashboardDays,
-} from "@/modules/core/constants";
+import { parseAppFilter, parseDashboardDays } from "@/modules/core/constants";
 import {
   formatFullDateAR,
   formatIntegerAR,
@@ -65,12 +62,12 @@ interface MetricTileProps {
 
 function MetricTile({ label, value, detail, icon: Icon }: MetricTileProps) {
   return (
-    <Card className="gap-2 py-4">
-      <CardHeader className="flex flex-row items-center justify-between space-y-0 px-4 pb-1">
+    <Card className="gap-1.5 py-4">
+      <CardHeader className="flex flex-row items-center justify-between space-y-0 px-4 pb-0.5">
         <CardTitle className="text-xs font-medium text-muted-foreground">
           {label}
         </CardTitle>
-        <Icon className="size-4 text-muted-foreground" aria-hidden="true" />
+        <Icon className="size-4 text-muted-foreground/80" aria-hidden="true" />
       </CardHeader>
       <CardContent className="px-4">
         <p className="text-2xl font-semibold tracking-tight tabular-nums">
@@ -181,19 +178,16 @@ function DashboardBody({
     value: item.users,
   }));
 
-  const tierRows: BreakdownRow[] = breakdown.by_tier.map((item) => ({
-    key: item.subscription_tier,
-    label: PLAN_TIER_LABELS[item.subscription_tier] ?? item.subscription_tier,
-    value: item.users,
-  }));
-
   const ads = metrics.ads_30d;
   const expiringCount = ads.expiring_in_5_days;
 
   return (
     <>
       {/* Métricas de uso */}
-      <section aria-label="Métricas de uso" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <section
+        aria-label="Métricas de uso"
+        className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
+      >
         <MetricTile
           label="Activos última hora"
           value={formatIntegerAR(metrics.active_last_1h)}
@@ -238,7 +232,7 @@ function DashboardBody({
         />
       </section>
 
-      {/* Bloque resumido de publicidad (30 días) */}
+      {/* Bloque resumido de publicidad (30 días) sin tarjetas anidadas */}
       <Card>
         <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -270,7 +264,11 @@ function DashboardBody({
                     : `Hay ${formatIntegerAR(expiringCount)} campañas que vencen en los próximos 5 días.`}
                 </span>
                 <Link
-                  href={appId ? `/publicidad?app=${encodeURIComponent(appId)}` : "/publicidad"}
+                  href={
+                    appId
+                      ? `/publicidad?app=${encodeURIComponent(appId)}&tab=campanas&expiring=1`
+                      : "/publicidad?tab=campanas&expiring=1"
+                  }
                 >
                   <Button type="button" variant="outline" size="xs">
                     Ver campañas
@@ -280,32 +278,34 @@ function DashboardBody({
             </Alert>
           ) : null}
 
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-lg border border-border bg-muted/30 p-3">
-              <p className="text-xs text-muted-foreground">Impresiones</p>
-              <p className="mt-1 text-xl font-semibold tabular-nums">
+          <dl className="grid divide-y divide-border border-t border-border pt-3 sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
+            <div className="py-2 sm:px-4 sm:first:pl-0">
+              <dt className="text-xs text-muted-foreground">Impresiones</dt>
+              <dd className="mt-1 text-xl font-semibold tabular-nums">
                 {formatIntegerAR(ads.impressions)}
-              </p>
+              </dd>
             </div>
-            <div className="rounded-lg border border-border bg-muted/30 p-3">
-              <p className="text-xs text-muted-foreground">Clics</p>
-              <p className="mt-1 text-xl font-semibold tabular-nums">
+            <div className="py-2 sm:px-4">
+              <dt className="text-xs text-muted-foreground">Clics</dt>
+              <dd className="mt-1 text-xl font-semibold tabular-nums">
                 {formatIntegerAR(ads.clicks)}
-              </p>
+              </dd>
             </div>
-            <div className="rounded-lg border border-border bg-muted/30 p-3">
-              <p className="text-xs text-muted-foreground">CTR</p>
-              <p className="mt-1 text-xl font-semibold tabular-nums">
+            <div className="py-2 sm:px-4">
+              <dt className="text-xs text-muted-foreground">CTR</dt>
+              <dd className="mt-1 text-xl font-semibold tabular-nums">
                 {formatPercentAR(ads.ctr_pct)}
-              </p>
+              </dd>
             </div>
-            <div className="rounded-lg border border-border bg-muted/30 p-3">
-              <p className="text-xs text-muted-foreground">Ingresos activos</p>
-              <p className="mt-1 text-xl font-semibold tabular-nums">
+            <div className="py-2 sm:px-4">
+              <dt className="text-xs text-muted-foreground">
+                Ingresos activos
+              </dt>
+              <dd className="mt-1 text-xl font-semibold tabular-nums">
                 {formatUsdAR(ads.active_revenue_usd)}
-              </p>
+              </dd>
             </div>
-          </div>
+          </dl>
         </CardContent>
       </Card>
 
@@ -325,19 +325,13 @@ function DashboardBody({
           barColorClass="bg-primary"
         />
         <BreakdownCard
-          title="Actividad por localidad"
+          title="Localidades"
           description={`Distribución territorial en los últimos ${days} días.`}
           rows={localityRows}
           emptyMessage="Todavía no hay actividad asociada a localidades en este período."
           barColorClass="bg-secondary"
         />
-        <BreakdownCard
-          title="Distribución de planes"
-          description={`Usuarios por plan en los últimos ${days} días.`}
-          rows={tierRows}
-          emptyMessage="Todavía no hay usuarios con plan registrado en este período."
-          barColorClass="bg-primary"
-        />
+        <PlansDonutCard items={breakdown.by_tier} days={days} />
       </section>
     </>
   );

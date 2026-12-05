@@ -5,6 +5,7 @@ import { hasSupabaseAdminEnv } from "@/lib/supabase/env";
 import type {
   AdActionType,
   AdCampaignTarget,
+  AdMetricsDailyPoint,
   AdPlacement,
   AdsPageData,
   AdsSummaryMetrics,
@@ -14,6 +15,7 @@ import type {
   CoreAdPackage,
   CoreAdvertiser,
 } from "@/modules/core/ads-types";
+import { toDateInputValueAR } from "@/modules/core/formatters";
 import type {
   AppSelectorOption,
   AppStatus,
@@ -93,6 +95,19 @@ export async function getAdsPageData(
 
   try {
     const admin = createSupabaseAdminClient(session, "core");
+    const minMetricDate = toDateInputValueAR(
+      new Date(Date.now() - (params.days + 1) * 24 * 60 * 60 * 1000).toISOString()
+    );
+
+    let dailyMetricsQuery = admin
+      .from("ad_metrics_daily")
+      .select("metric_date, impressions, clicks")
+      .gte("metric_date", minMetricDate)
+      .order("metric_date", { ascending: true });
+
+    if (params.appId) {
+      dailyMetricsQuery = dailyMetricsQuery.eq("app_id", params.appId);
+    }
 
     const [
       reportRes,
@@ -102,6 +117,7 @@ export async function getAdsPageData(
       packagesRes,
       appsRes,
       localitiesRes,
+      dailyMetricsRes,
     ] = await Promise.all([
       admin.rpc("get_ads_report", {
         p_days: params.days,
@@ -137,6 +153,7 @@ export async function getAdsPageData(
         .from("localities")
         .select("id, name, province, country, is_active, created_at")
         .order("name", { ascending: true }),
+      dailyMetricsQuery,
     ]);
 
     const nowMs = Date.now();
@@ -444,10 +461,40 @@ export async function getAdsPageData(
       expiringSoonCount,
     };
 
+    // Serie diaria de core.ad_metrics_daily para los últimos `params.days` días (horario AR).
+    const dailyTotals = new Map<string, { impressions: number; clicks: number }>();
+    const rawDaily =
+      !dailyMetricsRes.error && Array.isArray(dailyMetricsRes.data)
+        ? (dailyMetricsRes.data as Record<string, unknown>[])
+        : [];
+
+    for (const row of rawDaily) {
+      const dateKey = String(row.metric_date ?? "").slice(0, 10);
+      if (!dateKey) continue;
+      const current = dailyTotals.get(dateKey) ?? { impressions: 0, clicks: 0 };
+      current.impressions += toNumber(row.impressions, 0);
+      current.clicks += toNumber(row.clicks, 0);
+      dailyTotals.set(dateKey, current);
+    }
+
+    const dailyMetrics: AdMetricsDailyPoint[] = [];
+    for (let offset = params.days - 1; offset >= 0; offset -= 1) {
+      const dayIso = toDateInputValueAR(
+        new Date(nowMs - offset * 24 * 60 * 60 * 1000).toISOString()
+      );
+      const totals = dailyTotals.get(dayIso) ?? { impressions: 0, clicks: 0 };
+      dailyMetrics.push({
+        metric_date: dayIso,
+        impressions: totals.impressions,
+        clicks: totals.clicks,
+      });
+    }
+
     return {
       ok: true,
       data: {
         summary,
+        dailyMetrics,
         campaigns: filteredCampaigns,
         advertisers,
         packages,

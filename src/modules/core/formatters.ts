@@ -1,10 +1,34 @@
 const AR_TIMEZONE = "America/Argentina/Buenos_Aires";
 
+const SHORT_MONTHS_ES = [
+  "ene",
+  "feb",
+  "mar",
+  "abr",
+  "may",
+  "jun",
+  "jul",
+  "ago",
+  "sep",
+  "oct",
+  "nov",
+  "dic",
+] as const;
+
 const dateTimeFormatterAR = new Intl.DateTimeFormat("es-AR", {
   timeZone: AR_TIMEZONE,
   day: "2-digit",
   month: "2-digit",
   year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+});
+
+const compactDateTimeFormatterAR = new Intl.DateTimeFormat("es-AR", {
+  timeZone: AR_TIMEZONE,
+  day: "2-digit",
+  month: "short",
   hour: "2-digit",
   minute: "2-digit",
   hour12: false,
@@ -47,6 +71,19 @@ export function formatDateTimeAR(value: string | null | undefined): string {
     return value;
   }
   return dateTimeFormatterAR.format(parsed);
+}
+
+export function formatCompactDateTimeAR(
+  value: string | null | undefined
+): string {
+  if (!value) {
+    return "Sin actividad";
+  }
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) {
+    return value;
+  }
+  return compactDateTimeFormatterAR.format(parsed).replace(".", "");
 }
 
 export function formatDateAR(value: string | null | undefined): string {
@@ -92,9 +129,21 @@ export function dateInputARToIso(dateInput: string): string | null {
 }
 
 /**
- * Formatea YYYY-MM-DD como dd/mm sin aplicar conversión de zona horaria
- * que desplace la fecha un día hacia atrás.
+ * Formatea YYYY-MM-DD como "04 dic" en español rioplatense sin desplazamiento UTC.
  */
+export function formatDayMonthShortAR(isoDate: string): string {
+  const parts = isoDate.split("-");
+  if (parts.length !== 3) {
+    return isoDate;
+  }
+  const monthIdx = Number.parseInt(parts[1], 10) - 1;
+  const monthLabel = SHORT_MONTHS_ES[monthIdx];
+  if (!monthLabel) {
+    return `${parts[2]}/${parts[1]}`;
+  }
+  return `${parts[2]} ${monthLabel}`;
+}
+
 export function formatShortDateAR(isoDate: string): string {
   const parts = isoDate.split("-");
   if (parts.length !== 3) {
@@ -115,12 +164,40 @@ export function formatIntegerAR(value: number): string {
   return integerFormatterAR.format(Number.isFinite(value) ? value : 0);
 }
 
+export function formatDecimalAR(value: number): string {
+  return decimalFormatterAR.format(Number.isFinite(value) ? value : 0);
+}
+
 export function formatPercentAR(value: number): string {
   return `${decimalFormatterAR.format(Number.isFinite(value) ? value : 0)} %`;
 }
 
 export function formatUsdAR(value: number): string {
   return `US$ ${usdFormatterAR.format(Number.isFinite(value) ? value : 0)}`;
+}
+
+export function getUserInitials(
+  fullName: string | null | undefined,
+  email: string | null | undefined,
+  phone: string | null | undefined
+): string {
+  const cleanedName = fullName?.trim();
+  if (cleanedName) {
+    const tokens = cleanedName.split(/\s+/).filter(Boolean);
+    if (tokens.length >= 2) {
+      return `${tokens[0][0]}${tokens[1][0]}`.toUpperCase();
+    }
+    return cleanedName.slice(0, 2).toUpperCase();
+  }
+  const cleanedEmail = email?.trim();
+  if (cleanedEmail) {
+    return cleanedEmail.slice(0, 2).toUpperCase();
+  }
+  const digits = (phone ?? "").replace(/\D/g, "");
+  if (digits.length >= 2) {
+    return digits.slice(-2);
+  }
+  return "US";
 }
 
 export function slugifyIdentifier(input: string): string {

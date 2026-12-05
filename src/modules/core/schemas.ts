@@ -218,3 +218,19 @@ export const setUserSubscriptionSchema = z
   });
 
 export type SetUserSubscriptionInput = z.infer<typeof setUserSubscriptionSchema>;
+
+export const updateUserProfileNameSchema = z.object({
+  p_user_id: z
+    .string()
+    .trim()
+    .regex(UUID_REGEX, "El identificador del usuario no es un UUID válido."),
+  p_full_name: z
+    .string()
+    .trim()
+    .min(1, "Ingresá un nombre entre 1 y 60 caracteres.")
+    .max(60, "El nombre no puede superar 60 caracteres."),
+});
+
+export type UpdateUserProfileNameInput = z.infer<
+  typeof updateUserProfileNameSchema
+>;

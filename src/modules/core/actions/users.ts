@@ -13,8 +13,10 @@ import {
 import {
   setUserStatusSchema,
   setUserSubscriptionSchema,
+  updateUserProfileNameSchema,
   type SetUserStatusInput,
   type SetUserSubscriptionInput,
+  type UpdateUserProfileNameInput,
 } from "@/modules/core/schemas";
 import type { ActionResult, MembershipStatus } from "@/modules/core/types";
 import { CORE_TO_KARRITO_PLAN_MAP } from "@/modules/karrito/constants";
@@ -205,6 +207,57 @@ export async function setUserSubscriptionAction(
       error: formatActionError(
         err,
         "No se pudo actualizar el plan. Revisá la conexión y probá de nuevo."
+      ),
+    };
+  }
+}
+
+export async function updateUserProfileNameAction(
+  input: UpdateUserProfileNameInput
+): Promise<ActionResult<{ full_name: string }>> {
+  try {
+    const session = await requireSuperadminOrThrow();
+    const parsed = updateUserProfileNameSchema.safeParse(input);
+
+    if (!parsed.success) {
+      return {
+        ok: false,
+        error:
+          parsed.error.issues[0]?.message ??
+          "Ingresá un nombre válido de 1 a 60 caracteres.",
+      };
+    }
+
+    const { p_user_id, p_full_name } = parsed.data;
+    const admin = createSupabaseAdminClient(session, "core");
+
+    const { error } = await admin.rpc("admin_update_profile_name", {
+      p_user_id,
+      p_full_name,
+    });
+
+    if (error) {
+      return {
+        ok: false,
+        error: `No se pudo actualizar el nombre: ${error.message}`,
+      };
+    }
+
+    revalidatePath("/usuarios");
+    revalidatePath(`/usuarios/${p_user_id}`);
+    revalidatePath("/");
+
+    return {
+      ok: true,
+      message: `Nombre actualizado a "${p_full_name}".`,
+      data: { full_name: p_full_name },
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      error: formatActionError(
+        err,
+        "No se pudo actualizar el nombre. Revisá la conexión y probá de nuevo."
       ),
     };
   }

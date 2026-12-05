@@ -87,8 +87,15 @@ export interface AdsSummaryMetrics {
   expiringSoonCount: number;
 }
 
+export interface AdMetricsDailyPoint {
+  metric_date: string;
+  impressions: number;
+  clicks: number;
+}
+
 export interface AdsPageData {
   summary: AdsSummaryMetrics;
+  dailyMetrics: AdMetricsDailyPoint[];
   campaigns: CoreAdCampaign[];
   advertisers: CoreAdvertiser[];
   packages: CoreAdPackage[];

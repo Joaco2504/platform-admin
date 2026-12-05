@@ -8,8 +8,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { UsersFiltersBar } from "@/components/users/users-filters-bar";
-import { UsersTable } from "@/components/users/users-table";
+import { UsersWorkspace } from "@/components/users/users-workspace";
 import { requireSuperadmin } from "@/lib/auth/require-superadmin";
 import {
   parseAppFilter,
@@ -97,13 +96,13 @@ async function UsuariosContent({
             aria-label="Resumen de usuarios"
             className="grid gap-3 sm:grid-cols-3"
           >
-            <Card className="gap-2 py-4">
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 px-4 pb-1">
+            <Card className="gap-1.5 py-4">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 px-4 pb-0.5">
                 <CardTitle className="text-xs font-medium text-muted-foreground">
                   Perfiles encontrados
                 </CardTitle>
                 <Users
-                  className="size-4 text-muted-foreground"
+                  className="size-4 text-muted-foreground/80"
                   aria-hidden="true"
                 />
               </CardHeader>
@@ -117,13 +116,13 @@ async function UsuariosContent({
               </CardContent>
             </Card>
 
-            <Card className="gap-2 py-4">
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 px-4 pb-1">
+            <Card className="gap-1.5 py-4">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 px-4 pb-0.5">
                 <CardTitle className="text-xs font-medium text-muted-foreground">
                   Cuentas con baneo global
                 </CardTitle>
                 <Ban
-                  className="size-4 text-muted-foreground"
+                  className="size-4 text-muted-foreground/80"
                   aria-hidden="true"
                 />
               </CardHeader>
@@ -137,13 +136,13 @@ async function UsuariosContent({
               </CardContent>
             </Card>
 
-            <Card className="gap-2 py-4">
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 px-4 pb-1">
+            <Card className="gap-1.5 py-4">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 px-4 pb-0.5">
                 <CardTitle className="text-xs font-medium text-muted-foreground">
                   En más de una aplicación
                 </CardTitle>
                 <Layers
-                  className="size-4 text-muted-foreground"
+                  className="size-4 text-muted-foreground/80"
                   aria-hidden="true"
                 />
               </CardHeader>
@@ -158,20 +157,12 @@ async function UsuariosContent({
             </Card>
           </section>
 
-          <UsersFiltersBar
-            key={`${filters.q}-${filters.global}-${filters.status}-${filters.tier}-${filters.cross}`}
-            q={filters.q}
-            global={filters.global}
-            status={filters.status}
-            tier={filters.tier}
-            cross={filters.cross}
-            hasActiveFilters={hasActiveFilters}
-          />
-
-          <UsersTable
+          <UsersWorkspace
             result={listRes.data}
+            filters={filters}
+            availableApps={apps}
+            currentAdminUserId={session.userId}
             hasActiveFilters={hasActiveFilters}
-            activeAppId={appId}
           />
         </>
       )}

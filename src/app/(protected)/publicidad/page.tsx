@@ -8,6 +8,7 @@ import {
   Megaphone,
   MousePointerClick,
 } from "lucide-react";
+import { AdsPerformanceChart } from "@/components/ads/ads-performance-chart";
 import { AdsTabsNav } from "@/components/ads/ads-tabs-nav";
 import { AdvertisersTab } from "@/components/ads/advertisers-tab";
 import { CampaignsTab } from "@/components/ads/campaigns-tab";
@@ -215,15 +216,22 @@ async function PublicidadContent({ searchParams }: PublicidadPageProps) {
           />
 
           {currentTab === "campanas" ? (
-            <CampaignsTab
-              campaigns={dataRes.data.campaigns}
-              advertisers={dataRes.data.advertisers}
-              packages={dataRes.data.packages}
-              apps={dataRes.data.apps}
-              localities={dataRes.data.localities}
-              days={days}
-              expiringOnly={expiringOnly}
-            />
+            <div className="space-y-6">
+              <AdsPerformanceChart
+                series={dataRes.data.dailyMetrics}
+                days={days}
+                scopeLabel={scopeLabel}
+              />
+              <CampaignsTab
+                campaigns={dataRes.data.campaigns}
+                advertisers={dataRes.data.advertisers}
+                packages={dataRes.data.packages}
+                apps={dataRes.data.apps}
+                localities={dataRes.data.localities}
+                days={days}
+                expiringOnly={expiringOnly}
+              />
+            </div>
           ) : null}
 
           {currentTab === "anunciantes" ? (

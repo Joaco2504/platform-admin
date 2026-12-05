@@ -20,7 +20,7 @@ Panel web maestro para administrar usuarios, publicidad multi-aplicación, métr
 - Tablas existentes en `core`:
   - `apps`, `localities`, `profiles`, `app_memberships`, `user_activity_daily`, `ad_packages`, `advertisers`, `ad_campaigns`, `ad_campaign_targets`, `ad_metrics_daily`, `device_tokens`, `sync_errors`.
 - Funciones RPC existentes en `core`:
-  - `is_superadmin`, `record_activity`, `get_active_banner`, `track_ad_event`, `get_dashboard_metrics`, `get_activity_series`, `get_app_breakdown`, `get_ads_report`, `admin_set_user_status`, `admin_set_subscription`.
+  - `is_superadmin`, `record_activity`, `get_active_banner`, `track_ad_event`, `get_dashboard_metrics`, `get_activity_series`, `get_app_breakdown`, `get_ads_report`, `admin_set_user_status`, `admin_set_subscription`, `admin_update_profile_name`.
 - Columnas confirmadas en tablas de usuarios de `core`:
   - `core.profiles`: `id`, `email`, `phone`, `full_name`, `avatar_url`, `default_locality_id`, `is_superadmin`, `global_status` (`active` | `banned`), `created_at`, `updated_at`.
   - `core.app_memberships`: `id`, `user_id`, `app_id`, `role` (`user` | `admin` | `driver` | `passenger`), `status` (`active` | `suspended` | `pending_verification`), `subscription_tier` (`free` | `no_ads` | `premium`), `subscription_expires_at`, `last_seen_at`, `last_app_version`, `created_at`, `updated_at`.
@@ -39,6 +39,7 @@ Panel web maestro para administrar usuarios, publicidad multi-aplicación, métr
   - `get_ads_report(p_days, p_app_id)`: arreglo de filas de rendimiento publicitario por campaña en el rango y aplicación seleccionados.
   - `admin_set_user_status(p_user_id, p_status, p_app_id)`: aplica estado global (`active` | `banned` con `p_app_id = null`) o por aplicación (`active` | `suspended` | `pending_verification` con `p_app_id`).
   - `admin_set_subscription(p_user_id, p_app_id, p_tier, p_expires_at)`: asigna plan (`free` | `no_ads` | `premium`) y vencimiento opcional (`null` para `free`).
+  - `admin_update_profile_name(p_user_id, p_full_name)`: actualiza el nombre completo del perfil en `core.profiles`.
 
 ## Reglas de negocio y equivalencias
 - Equivalencias de planes:
@@ -87,7 +88,7 @@ Panel web maestro para administrar usuarios, publicidad multi-aplicación, métr
 
 ## Dependencias instaladas (costo cero / código abierto)
 - Runtime: `next@16.5.0`, `react@19.3.1`, `react-dom@19.3.1`, `@supabase/supabase-js`, `@supabase/ssr`, `recharts`, `@tanstack/react-table` (v9 `useTable` + `tableFeatures`), `zod`, `react-hook-form`, `@hookform/resolvers`, `lucide-react`, `browser-image-compression`, `next-themes`, `geist`, `server-only`, `@base-ui/react`, `class-variance-authority`, `cn`.
-- UI (`shadcn/ui`, estilo `base-nova`): `alert`, `alert-dialog`, `badge`, `button`, `card`, `checkbox`, `dialog`, `dropdown-menu`, `input`, `label`, `select`, `separator`, `sheet`, `switch`, `table`, `textarea`.
+- UI (`shadcn/ui`, estilo `base-nova`): `alert`, `alert-dialog`, `badge`, `button`, `card`, `checkbox`, `dialog`, `dropdown-menu`, `input`, `label`, `popover`, `select`, `separator`, `sheet`, `switch`, `table`, `textarea`.
 
 ## Estructura y decisiones implementadas
 
@@ -140,10 +141,22 @@ Panel web maestro para administrar usuarios, publicidad multi-aplicación, métr
   - `src/components/ads/{ads-tabs-nav,campaigns-tab,campaign-form-dialog,advertisers-tab,advertiser-form-dialog,packages-tab,package-form-dialog}.tsx`: tablas TanStack Table v9, subida con compresión WebP y comparativa original vs. comprimido, botón `Copiar reporte` para WhatsApp, enlaces `wa.me` y confirmaciones destructivas.
   - `next.config.ts`: `images: { unoptimized: true }` para renderizar creativos WebP sin consumir cuota de Vercel Image Optimization.
 
+### Fase 3.5 (completada el 2026-12-05)
+- **Evaluación con `find-skills`:** se consultó `npx skills find recharts` una vez; las opciones halladas eran guías internas para contribuidores del repo `recharts/recharts` o snippets genéricos de terceros que se solapan con `impeccable` y `vercel-react-best-practices`, por lo que no se instaló ninguna skill adicional para mantener limpio el contexto.
+- **Gráficos estadísticos mejorados (`/` y `/publicidad`):**
+  - `src/components/dashboard/activity-chart.tsx`: área con degradado sutil, grilla horizontal tenue sin líneas verticales, fechas cortas en español rioplatense (`04 dic` mediante `formatDayMonthShortAR`), tooltip personalizado con `tabular-nums`, línea de referencia del promedio diario y control segmentado (`Comparativa` | `Usuarios activos` | `Sesiones`).
+  - `src/components/dashboard/breakdown-card.tsx` y `src/components/dashboard/plans-donut-card.tsx`: barras horizontales proporcionales ordenadas para `Versiones activas` y `Localidades`, y gráfico de dona compacto con leyenda en `tabular-nums` para `Distribución de planes`; eliminación de tarjetas anidadas en el bloque de publicidad de `/`.
+  - `src/components/ads/ads-performance-chart.tsx` + `core.ad_metrics_daily` en `src/modules/core/ads-queries.ts` (filtrado por `?app=` y `?days=`): evolución diaria de impresiones, clics y CTR diario en `/publicidad?tab=campanas` con estado vacío concreto.
+- **Búsqueda en tiempo real y edición rápida en `/usuarios`:**
+  - `src/components/users/{users-workspace,users-filters-bar}.tsx`: búsqueda en tiempo real con debounce de 300 ms, `router.replace(..., { scroll: false })`, reinicio de `?page=1`, guarda contra disparos duplicados, indicador de carga en el input (`useTransition`) y botón interno para limpiar el texto sin perder otros filtros.
+  - `updateUserProfileNameAction` en `src/modules/core/actions/users.ts`: protegida con `requireSuperadminOrThrow()`, validada con Zod (1 a 60 caracteres sin espacios vacíos), invoca `core.admin_update_profile_name(p_user_id, p_full_name)` y revalida `/usuarios`, `/usuarios/[id]` y `/`.
+  - `src/components/users/{users-table,inline-name-editor,membership-quick-popover}.tsx`: rediseño a 4 columnas limpias con avatar de iniciales, edición inline de nombre (`Enter`/`Escape`), popovers interactivos por membresía para cambiar plan/vencimiento/estado (con equivalencias `basic_2usd` / `pro_3usd` en Karrito), botón `+` para asignar una aplicación nueva y confirmación destructiva con aviso de `taxiya.profiles` al suspender en TaxiYa (bloqueada sobre la cuenta propia del superadmin).
+
 ## Hoja de ruta por fases
 - Fase 0 (completada el 2026-12-05): base del proyecto, skills, documentación en `.agents`, autenticación de superadmin y layout protegido.
 - Fase 1 (completada el 2026-12-05): métricas globales, selector dinámico de aplicaciones, gestión de aplicaciones, localidades y visor de `sync_errors`.
 - Fase 2 (completada el 2026-12-05): listado global de usuarios, ficha de detalle, suspensiones/baneos y administración de suscripciones con protección anti-autobloqueo.
 - Fase 3 (completada el 2026-12-05): publicidad multi-aplicación, paquetes, anunciantes, campañas con compresión WebP menor a 80 KB en `core_public` y reportes para WhatsApp.
+- Fase 3.5 (completada el 2026-12-05): refinamiento visual con `impeccable`, rediseño de gráficos en `/` y `/publicidad`, búsqueda en tiempo real y edición rápida en línea de nombres y membresías en `/usuarios`.
 - Fase 4: módulos específicos de TaxiYa, Karrito y notificaciones push FCM.
 - Fase 5: 14 días de operación en paralelo y baja de los paneles individuales anteriores.
