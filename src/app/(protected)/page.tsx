@@ -1,43 +1,20 @@
 import { Suspense } from "react";
-import Link from "next/link";
-import {
-  Activity,
-  AlertCircle,
-  AlertTriangle,
-  CalendarDays,
-  Clock,
-  Layers,
-  Megaphone,
-  Percent,
-  Repeat,
-  Users,
-} from "lucide-react";
+import { AppIcon } from "@/components/aurora/app-icon";
+import { ErrorState } from "@/components/aurora/error-state";
+import { LoadingState } from "@/components/aurora/loading-state";
 import { RefreshButton } from "@/components/core/refresh-button";
 import { ActivityChart } from "@/components/dashboard/activity-chart";
+import { AdsSummarySection } from "@/components/dashboard/ads-summary-section";
 import {
   BreakdownCard,
   type BreakdownRow,
 } from "@/components/dashboard/breakdown-card";
 import { DaysRangeSelector } from "@/components/dashboard/days-range-selector";
 import { PlansDonutCard } from "@/components/dashboard/plans-donut-card";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { SummaryMetricsGrid } from "@/components/dashboard/summary-metrics-grid";
 import { requireSuperadmin } from "@/lib/auth/require-superadmin";
 import { parseAppFilter, parseDashboardDays } from "@/modules/core/constants";
-import {
-  formatFullDateAR,
-  formatIntegerAR,
-  formatPercentAR,
-  formatUsdAR,
-} from "@/modules/core/formatters";
+import { formatDayMonthYearShortAR } from "@/modules/core/formatters";
 import {
   getAppSelectorOptions,
   getDashboardBundle,
@@ -53,29 +30,43 @@ interface HomePageProps {
   searchParams: Promise<{ app?: string; days?: string }>;
 }
 
-interface MetricTileProps {
-  label: string;
-  value: string;
-  detail: string;
-  icon: React.ComponentType<{ className?: string }>;
-}
-
-function MetricTile({ label, value, detail, icon: Icon }: MetricTileProps) {
+function DashboardFallback() {
   return (
-    <Card className="gap-1.5 py-4">
-      <CardHeader className="flex flex-row items-center justify-between space-y-0 px-4 pb-0.5">
-        <CardTitle className="text-xs font-medium text-muted-foreground">
-          {label}
-        </CardTitle>
-        <Icon className="size-4 text-muted-foreground/80" aria-hidden="true" />
-      </CardHeader>
-      <CardContent className="px-4">
-        <p className="text-2xl font-semibold tracking-tight tabular-nums">
-          {value}
-        </p>
-        <p className="mt-1 text-xs text-muted-foreground">{detail}</p>
-      </CardContent>
-    </Card>
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-2">
+          <div className="h-8 w-36 rounded-lg bg-secondary motion-safe:animate-pulse" />
+          <div className="h-4 w-72 max-w-full rounded-md bg-secondary/80 motion-safe:animate-pulse" />
+        </div>
+        <div className="flex items-center gap-2">
+          <div className="h-9 w-52 rounded-[10px] bg-secondary motion-safe:animate-pulse" />
+          <div className="h-9 w-28 rounded-[10px] bg-secondary motion-safe:animate-pulse" />
+        </div>
+      </div>
+
+      <LoadingState variant="cards" rows={4} label="Cargando métricas de uso" />
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {Array.from({ length: 3 }).map((_, index) => (
+          <div
+            key={index}
+            className="h-32 rounded-xl border border-border bg-card motion-safe:animate-pulse"
+          />
+        ))}
+      </div>
+
+      <div className="h-44 rounded-2xl border border-border bg-card motion-safe:animate-pulse" />
+      <div className="h-96 rounded-xl border border-border bg-card motion-safe:animate-pulse" />
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        {Array.from({ length: 3 }).map((_, index) => (
+          <div
+            key={index}
+            className="h-72 rounded-xl border border-border bg-card motion-safe:animate-pulse"
+          />
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -99,39 +90,59 @@ async function DashboardContent({
   const scopeName = selectedApp ? selectedApp.name : "Todas las aplicaciones";
 
   const bundleRes = await getDashboardBundle(session, { appId, days });
+  const dateLabel =
+    bundleRes.ok && bundleRes.data.metrics.date_ar
+      ? formatDayMonthYearShortAR(bundleRes.data.metrics.date_ar)
+      : null;
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Resumen</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Métricas operativas de {scopeName.toLowerCase()}
-            {bundleRes.ok && bundleRes.data.metrics.date_ar
-              ? ` al ${formatFullDateAR(bundleRes.data.metrics.date_ar)}.`
-              : "."}
-          </p>
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-6">
+      {/* Encabezado analítico */}
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0 space-y-1.5">
+          <h1 className="font-display text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
+            Resumen
+          </h1>
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5">
+              <AppIcon
+                name={selectedApp ? "app" : "layers"}
+                size="xs"
+                className="text-primary"
+              />
+              <span className="font-medium text-foreground">{scopeName}</span>
+            </span>
+            {dateLabel ? (
+              <>
+                <span aria-hidden="true" className="text-border">
+                  ·
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span>Fecha operativa (AR):</span>
+                  <time
+                    dateTime={bundleRes.ok ? bundleRes.data.metrics.date_ar : undefined}
+                    className="font-mono text-xs font-semibold text-foreground tabular-nums"
+                  >
+                    {dateLabel}
+                  </time>
+                </span>
+              </>
+            ) : null}
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
           <DaysRangeSelector currentDays={days} />
           <RefreshButton label="Actualizar" />
         </div>
-      </div>
+      </header>
 
       {!bundleRes.ok ? (
-        <Alert variant="destructive">
-          <AlertCircle className="size-4" />
-          <AlertTitle>No se pudieron cargar las métricas</AlertTitle>
-          <AlertDescription className="space-y-1">
-            <p>{bundleRes.error}</p>
-            <p>
-              Revisá las variables de{" "}
-              <code className="font-mono">.env.local</code> y la disponibilidad
-              de los RPC en el esquema <code className="font-mono">core</code>.
-            </p>
-          </AlertDescription>
-        </Alert>
+        <ErrorState
+          title="No se pudieron cargar las métricas"
+          description={`${bundleRes.error} Revisá .env.local y la disponibilidad de los RPC del esquema core.`}
+          action={<RefreshButton label="Reintentar" />}
+        />
       ) : (
         <DashboardBody
           metrics={bundleRes.data.metrics}
@@ -161,176 +172,60 @@ function DashboardBody({
   scopeName: string;
   appId: string | null;
 }) {
-  const versionRows: BreakdownRow[] = breakdown.by_version.map((item) => ({
-    key: item.app_version,
-    label:
-      item.app_version === "sin_version"
-        ? "Sin versión reportada"
-        : `v${item.app_version}`,
-    value: item.users,
-  }));
+  const versionRows: BreakdownRow[] = breakdown.by_version.map((item) => {
+    const isUnknown = item.app_version === "sin_version";
+    return {
+      key: item.app_version,
+      label: isUnknown ? "Sin versión" : item.app_version,
+      monoLabel: !isUnknown,
+      value: item.users,
+    };
+  });
 
   const localityRows: BreakdownRow[] = breakdown.by_locality.map((item) => ({
     key: item.locality_id,
     label: item.locality_name,
-    sublabel:
-      item.locality_id !== "sin_localidad" ? item.locality_id : undefined,
     value: item.users,
   }));
 
-  const ads = metrics.ads_30d;
-  const expiringCount = ads.expiring_in_5_days;
-
   return (
     <>
-      {/* Métricas de uso */}
-      <section
-        aria-label="Métricas de uso"
-        className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
-      >
-        <MetricTile
-          label="Activos última hora"
-          value={formatIntegerAR(metrics.active_last_1h)}
-          detail="Usuarios con actividad reciente"
-          icon={Clock}
-        />
-        <MetricTile
-          label="Activos hoy (DAU)"
-          value={formatIntegerAR(metrics.dau)}
-          detail="Usuarios únicos en el día"
-          icon={Activity}
-        />
-        <MetricTile
-          label="Activos 7 días (WAU)"
-          value={formatIntegerAR(metrics.wau)}
-          detail="Usuarios únicos en la última semana"
-          icon={CalendarDays}
-        />
-        <MetricTile
-          label="Activos 30 días (MAU)"
-          value={formatIntegerAR(metrics.mau)}
-          detail="Usuarios únicos en el último mes"
-          icon={Users}
-        />
-        <MetricTile
-          label="Adherencia (DAU/MAU)"
-          value={formatPercentAR(metrics.stickiness_pct)}
-          detail="Relación entre uso diario y mensual"
-          icon={Percent}
-        />
-        <MetricTile
-          label="Retención a 7 días"
-          value={formatPercentAR(metrics.retention_7d_pct)}
-          detail="Usuarios que regresaron tras 7 días"
-          icon={Repeat}
-        />
-        <MetricTile
-          label="Usuarios en más de una aplicación"
-          value={formatIntegerAR(metrics.cross_app_users)}
-          detail="Cuentas activas en dos o más plataformas"
-          icon={Layers}
-        />
-      </section>
+      {/* Siete métricas superiores con MetricCard, React Bits y sparkline DAU */}
+      <SummaryMetricsGrid metrics={metrics} series={series} />
 
-      {/* Bloque resumido de publicidad (30 días) sin tarjetas anidadas */}
-      <Card>
-        <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <CardTitle className="flex items-center gap-2 text-base font-semibold">
-              <Megaphone className="size-4 text-primary" aria-hidden="true" />
-              <span>Publicidad en los últimos 30 días</span>
-            </CardTitle>
-            <CardDescription>
-              Rendimiento acumulado e ingresos vigentes de campañas activas.
-            </CardDescription>
-          </div>
+      {/* Bloque destacado de publicidad 30 días */}
+      <AdsSummarySection ads={metrics.ads_30d} appId={appId} />
 
-          <Badge variant="outline">
-            {expiringCount > 0
-              ? `${formatIntegerAR(expiringCount)} por vencer`
-              : "Sin vencimientos próximos"}
-          </Badge>
-        </CardHeader>
-
-        <CardContent className="space-y-4">
-          {expiringCount > 0 ? (
-            <Alert variant="destructive">
-              <AlertTriangle className="size-4" />
-              <AlertTitle>Campañas próximas a vencer</AlertTitle>
-              <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
-                <span>
-                  {expiringCount === 1
-                    ? "Hay 1 campaña que vence en los próximos 5 días."
-                    : `Hay ${formatIntegerAR(expiringCount)} campañas que vencen en los próximos 5 días.`}
-                </span>
-                <Link
-                  href={
-                    appId
-                      ? `/publicidad?app=${encodeURIComponent(appId)}&tab=campanas&expiring=1`
-                      : "/publicidad?tab=campanas&expiring=1"
-                  }
-                >
-                  <Button type="button" variant="outline" size="xs">
-                    Ver campañas
-                  </Button>
-                </Link>
-              </AlertDescription>
-            </Alert>
-          ) : null}
-
-          <dl className="grid divide-y divide-border border-t border-border pt-3 sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
-            <div className="py-2 sm:px-4 sm:first:pl-0">
-              <dt className="text-xs text-muted-foreground">Impresiones</dt>
-              <dd className="mt-1 text-xl font-semibold tabular-nums">
-                {formatIntegerAR(ads.impressions)}
-              </dd>
-            </div>
-            <div className="py-2 sm:px-4">
-              <dt className="text-xs text-muted-foreground">Clics</dt>
-              <dd className="mt-1 text-xl font-semibold tabular-nums">
-                {formatIntegerAR(ads.clicks)}
-              </dd>
-            </div>
-            <div className="py-2 sm:px-4">
-              <dt className="text-xs text-muted-foreground">CTR</dt>
-              <dd className="mt-1 text-xl font-semibold tabular-nums">
-                {formatPercentAR(ads.ctr_pct)}
-              </dd>
-            </div>
-            <div className="py-2 sm:px-4">
-              <dt className="text-xs text-muted-foreground">
-                Ingresos activos
-              </dt>
-              <dd className="mt-1 text-xl font-semibold tabular-nums">
-                {formatUsdAR(ads.active_revenue_usd)}
-              </dd>
-            </div>
-          </dl>
-        </CardContent>
-      </Card>
-
-      {/* Gráfico principal de actividad */}
+      {/* Gráfico principal de actividad en Apache ECharts */}
       <ActivityChart series={series} days={days} scopeName={scopeName} />
 
-      {/* Tres bloques de desglose */}
+      {/* Tres tarjetas inferiores de desglose */}
       <section
-        aria-label="Desglose de uso"
-        className="grid gap-4 lg:grid-cols-3"
+        aria-label="Desglose por versión, localidad y plan"
+        className="grid grid-cols-1 gap-4 lg:grid-cols-3"
       >
         <BreakdownCard
           title="Versiones activas"
-          description={`Usuarios por versión en los últimos ${days} días para evaluar cambios en min_version.`}
+          description={`Usuarios por versión en los últimos ${days} días.`}
+          icon="version"
+          iconAccent="primary"
           rows={versionRows}
-          emptyMessage="Todavía no hay registros de versión para este filtro."
-          barColorClass="bg-primary"
+          emptyTitle="Sin versiones registradas"
+          emptyDescription="Todavía no hay registros de versión para este rango y aplicación."
+          barAccent="primary"
         />
+
         <BreakdownCard
           title="Localidades"
           description={`Distribución territorial en los últimos ${days} días.`}
+          icon="mapPin"
+          iconAccent="turquoise"
           rows={localityRows}
-          emptyMessage="Todavía no hay actividad asociada a localidades en este período."
-          barColorClass="bg-secondary"
+          emptyTitle="Sin actividad por localidad"
+          emptyDescription="Todavía no hay actividad asociada a localidades en este período."
+          barAccent="turquoise"
         />
+
         <PlansDonutCard items={breakdown.by_tier} days={days} />
       </section>
     </>
@@ -339,22 +234,7 @@ function DashboardBody({
 
 export default function HomePage({ searchParams }: HomePageProps) {
   return (
-    <Suspense
-      fallback={
-        <div className="mx-auto w-full max-w-6xl space-y-6">
-          <div className="h-9 w-64 animate-pulse rounded-md bg-muted" />
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {Array.from({ length: 7 }).map((_, i) => (
-              <div
-                key={i}
-                className="h-28 animate-pulse rounded-xl border border-border bg-card"
-              />
-            ))}
-          </div>
-          <div className="h-80 animate-pulse rounded-xl border border-border bg-card" />
-        </div>
-      }
-    >
+    <Suspense fallback={<DashboardFallback />}>
       <DashboardContent searchParams={searchParams} />
     </Suspense>
   );

@@ -144,6 +144,22 @@ export function formatDayMonthShortAR(isoDate: string): string {
   return `${parts[2]} ${monthLabel}`;
 }
 
+/**
+ * Formatea YYYY-MM-DD como "04 dic 2026" en español rioplatense sin desplazamiento UTC.
+ */
+export function formatDayMonthYearShortAR(isoDate: string): string {
+  const parts = isoDate.split("-");
+  if (parts.length !== 3) {
+    return isoDate;
+  }
+  const monthIdx = Number.parseInt(parts[1], 10) - 1;
+  const monthLabel = SHORT_MONTHS_ES[monthIdx];
+  if (!monthLabel) {
+    return `${parts[2]}/${parts[1]}/${parts[0]}`;
+  }
+  return `${parts[2]} ${monthLabel} ${parts[0]}`;
+}
+
 export function formatShortDateAR(isoDate: string): string {
   const parts = isoDate.split("-");
   if (parts.length !== 3) {

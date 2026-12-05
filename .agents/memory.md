@@ -203,6 +203,16 @@ Panel web maestro para administrar usuarios, publicidad multi-aplicación, métr
   - Acciones y overlays: `AuroraButton` (4 variantes + 7 estados), `IconButton`, `Drawer`, `AuroraTooltip`, `AuroraTooltipProvider`, `AuroraDropdownMenu` (+ subcomponentes), `Modal`, `ConfirmationDialog`, `AuroraToaster` (+ `notify*`).
   - Datos, filtros y estados: `MetricCard`, `ChartCard`, `DataTable` (`TanStack Table v9` con ordenamiento vía `auroraTableFeatures` y `createAuroraColumnHelper`), `SearchInput`, `FilterSelect`, `DateRangeSelector`, `Pagination`, `StatusBadge`, `PlanBadge`, `ApplicationBadge`, `EmptyState`, `LoadingState`, `ErrorState`.
 
+### Fase R2 (completada el 2026-12-05)
+- **Rediseño completo de Resumen (`/`):** eliminado todo uso de `recharts` y `lucide-react` en `src/app/(protected)/page.tsx`, `src/components/dashboard/*` y `src/components/core/refresh-button.tsx` (`recharts` permanece en `package.json` hasta Fase R5 por `/publicidad`).
+- **Encabezado analítico y utilitarios:** `Resumen` en `Manrope ExtraBold` con alcance activo y fecha operativa de Argentina (`formatDayMonthYearShortAR` en `src/modules/core/formatters.ts`), `DaysRangeSelector` sobre `DateRangeSelector`, `RefreshButton` sobre `AuroraButton` con estado `loading`, fallback de `<Suspense>` con `LoadingState` y fallo de servidor con `ErrorState`. `getDashboardBundle` garantiza `p_days >= 7` y orden cronológico ascendente en `series`.
+- **Siete métricas superiores (`summary-metrics-grid.tsx` + `dau-sparkline.tsx`):** grilla equilibrada 4 + 3 con `MetricCard`, `<AppIcon />`, `CountUp` y `AnimatedContent`; tarjeta `Activos hoy (DAU)` con variación porcentual real hoy vs. ayer (omitida si el día anterior es `0`, sin datos ficticios) y sparkline compacto en Apache ECharts de los últimos 7 días.
+- **Publicidad 30 días (`ads-summary-section.tsx`):** bloque destacado con acceso directo a `/publicidad` (preservando `?app=`), 4 indicadores con `CountUp` (`Impresiones`, `Clics`, `CTR` a 2 decimales, `Ingresos activos` en USD) y franja de vencimientos próximos (`Ver vencimientos` hacia `/publicidad?tab=campanas&expiring=1` o estado saludable sin vencimientos).
+- **Gráficos en Apache ECharts y desgloses:**
+  - `activity-chart.tsx`: migrado a `ChartCard` + `<EChart />` con selector `Comparativa | Usuarios activos | Sesiones`, áreas degradadas violeta/turquesa, leyenda interactiva, `markLine` del promedio diario real, tooltip rioplatense (`04 dic 2026`) en `JetBrains Mono` y estado vacío cuando no hay actividad.
+  - `breakdown-card.tsx`: barras horizontales proporcionales redondeadas dentro de `ChartCard` para `Versiones activas` (`version`, códigos en `JetBrains Mono` y `Sin versión`) y `Localidades` (`mapPin`, nombres legibles desde `core.localities` y `Sin localidad`).
+  - `plans-donut-card.tsx`: migrado a dona Apache ECharts (`radius: ["62%", "82%"]`, `padAngle: 3`, `borderRadius: 6`) dentro de `ChartCard` (`crown`) con total centrado en `Manrope Bold`, colores semánticos por tema, tooltip personalizado, leyenda con conteo y porcentaje, y `EmptyState` cuando el total es `0`.
+
 ## Hoja de ruta por fases
 - Fase 0 (completada el 2026-12-05): base del proyecto, skills, documentación en `.agents`, autenticación de superadmin y layout protegido.
 - Fase 1 (completada el 2026-12-05): métricas globales, selector dinámico de aplicaciones, gestión de aplicaciones, localidades y visor de `sync_errors`.
@@ -212,7 +222,7 @@ Panel web maestro para administrar usuarios, publicidad multi-aplicación, métr
 - **Plan de rediseño Aurora Analytics (Fases R0 a R5):**
   - Fase R0 (completada el 2026-12-05): fundación de tokens Aurora Analytics, fuentes Fontsource locales, iconografía Flaticon `regular-rounded`, primitivas livianas de React Bits y motor modular Apache ECharts.
   - Fase R1 (completada el 2026-12-05): eliminación de sidebar fija, `AdminDrawer` con estado real del sistema y atribución Flaticon, barra superior y `/login` rediseñados, `sonner` global y biblioteca completa en `src/components/aurora/`.
-  - Fase R2: rediseño del tablero principal `/` con métricas `CountUp`, superficies Aurora y gráficos Apache ECharts.
+  - Fase R2 (completada el 2026-12-05): rediseño integral de Resumen (`/`) con `MetricCard`, `CountUp`, sparkline DAU, bloque de publicidad 30d, evolución diaria y dona de planes en Apache ECharts, y desgloses de versiones/localidades.
   - Fase R3: rediseño de `/usuarios` y `/usuarios/[id]`.
   - Fase R4: rediseño de `/publicidad` con reportes visuales en Apache ECharts.
   - Fase R5: rediseño de `/aplicaciones`, `/localidades`, `/errores-sincronizacion`, auditoría final y desinstalación de `recharts` / limpieza de íconos legados.

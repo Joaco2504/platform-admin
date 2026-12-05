@@ -1,36 +1,22 @@
 "use client";
 
 import * as React from "react";
-import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  ReferenceLine,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { useTheme } from "next-themes";
 import { cn } from "cn";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { ChartCard } from "@/components/aurora/chart-card";
+import { EChart } from "@/components/aurora/echart";
+import { AURORA_CHART_PALETTE } from "@/lib/charts/aurora-themes";
+import { echarts, type AuroraChartOption } from "@/lib/charts/echarts-setup";
 import {
   formatDayMonthShortAR,
+  formatDayMonthYearShortAR,
   formatDecimalAR,
-  formatFullDateAR,
   formatIntegerAR,
 } from "@/modules/core/formatters";
 import type {
   ActivitySeriesPoint,
   DashboardDaysRange,
 } from "@/modules/core/types";
-
-const emptySubscribe = () => () => {};
 
 type ChartMode = "both" | "users" | "sessions";
 
@@ -40,302 +26,358 @@ const MODE_OPTIONS: { value: ChartMode; label: string }[] = [
   { value: "sessions", label: "Sesiones" },
 ];
 
-interface TooltipEntry {
-  dataKey?: string;
-  value?: number | string;
+interface TooltipParamItem {
+  dataIndex?: number;
+  seriesName?: string;
+  value?: number;
   color?: string;
-  payload?: ActivitySeriesPoint;
 }
 
-function ActivityTooltip({
-  active,
-  payload,
-}: {
-  active?: boolean;
-  payload?: TooltipEntry[];
-}) {
-  if (!active || !payload || payload.length === 0) {
-    return null;
-  }
-
-  const point = payload[0]?.payload;
-  if (!point) {
-    return null;
-  }
-
-  return (
-    <div className="min-w-44 rounded-lg border border-border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-md">
-      <p className="mb-1.5 font-medium text-foreground">
-        {formatFullDateAR(point.activity_date)}
-      </p>
-      <div className="space-y-1">
-        {payload.map((entry) => {
-          const isUsers = entry.dataKey === "active_users";
-          return (
-            <div
-              key={entry.dataKey}
-              className="flex items-center justify-between gap-4"
-            >
-              <span className="flex items-center gap-1.5 text-muted-foreground">
-                <span
-                  className="size-2 rounded-full"
-                  style={{
-                    backgroundColor: isUsers
-                      ? "var(--chart-1)"
-                      : "var(--chart-2)",
-                  }}
-                />
-                <span>{isUsers ? "Usuarios activos" : "Sesiones"}</span>
-              </span>
-              <span className="font-mono font-semibold tabular-nums text-foreground">
-                {formatIntegerAR(Number(entry.value ?? 0))}
-              </span>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
+function escapeHtml(text: string): string {
+  return text
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
 }
 
-interface ActivityChartProps {
+export interface ActivityChartProps {
   series: ActivitySeriesPoint[];
   days: DashboardDaysRange;
   scopeName: string;
 }
 
 export function ActivityChart({ series, days, scopeName }: ActivityChartProps) {
-  const mounted = React.useSyncExternalStore(
-    emptySubscribe,
-    () => true,
-    () => false
-  );
+  const { resolvedTheme } = useTheme();
+  const isDark = resolvedTheme === "dark";
   const [mode, setMode] = React.useState<ChartMode>("both");
 
-  const hasActivity = series.some(
+  const orderedSeries = React.useMemo(
+    () =>
+      [...series].sort((a, b) =>
+        a.activity_date.localeCompare(b.activity_date)
+      ),
+    [series]
+  );
+
+  const hasActivity = orderedSeries.some(
     (point) => point.active_users > 0 || point.total_sessions > 0
   );
 
-  const { chartData, avgUsers, avgSessions } = React.useMemo(() => {
-    const count = Math.max(series.length, 1);
-    const usersSum = series.reduce((acc, point) => acc + point.active_users, 0);
-    const sessionsSum = series.reduce((acc, point) => acc + point.total_sessions, 0);
-    const mapped = series.map((point) => ({
-      ...point,
-      shortDate: formatDayMonthShortAR(point.activity_date),
-    }));
-
+  const { avgUsers, avgSessions } = React.useMemo(() => {
+    const count = Math.max(orderedSeries.length, 1);
+    const usersSum = orderedSeries.reduce(
+      (acc, point) => acc + point.active_users,
+      0
+    );
+    const sessionsSum = orderedSeries.reduce(
+      (acc, point) => acc + point.total_sessions,
+      0
+    );
     return {
-      chartData: mapped,
       avgUsers: usersSum / count,
       avgSessions: sessionsSum / count,
     };
-  }, [series]);
+  }, [orderedSeries]);
 
-  const refAvgValue = mode === "sessions" ? avgSessions : avgUsers;
-  const refAvgLabel =
-    mode === "sessions"
-      ? `Prom. ${formatDecimalAR(avgSessions)}`
-      : `Prom. ${formatDecimalAR(avgUsers)}`;
+  const option = React.useMemo<AuroraChartOption>(() => {
+    const tokens = isDark
+      ? AURORA_CHART_PALETTE.dark
+      : AURORA_CHART_PALETTE.light;
 
-  const showUsers = mode === "both" || mode === "users";
-  const showSessions = mode === "both" || mode === "sessions";
+    const showUsers = mode === "both" || mode === "users";
+    const showSessions = mode === "both" || mode === "sessions";
+    const dates = orderedSeries.map((point) => point.activity_date);
+    const shortLabels = dates.map((date) => formatDayMonthShortAR(date));
+    const usersData = orderedSeries.map((point) => point.active_users);
+    const sessionsData = orderedSeries.map((point) => point.total_sessions);
+
+    const avgValue = mode === "sessions" ? avgSessions : avgUsers;
+    const avgColor = mode === "sessions" ? tokens.turquoise : tokens.primary;
+
+    const markLineConfig =
+      avgValue > 0
+        ? {
+            silent: true,
+            symbol: ["none", "none"] as [string, string],
+            lineStyle: {
+              type: "dashed" as const,
+              width: 1.25,
+              color: avgColor,
+              opacity: 0.6,
+            },
+            label: {
+              show: true,
+              position: "insideEndTop" as const,
+              distance: 6,
+              formatter: `Prom. ${formatDecimalAR(avgValue)}`,
+              color: tokens.textSecondary,
+              backgroundColor: tokens.surface,
+              borderColor: tokens.border,
+              borderWidth: 1,
+              borderRadius: 6,
+              padding: [2, 6],
+              fontFamily:
+                '"JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace',
+              fontSize: 11,
+            },
+            data: [{ yAxis: avgValue }],
+          }
+        : undefined;
+
+    const usersAreaGradient = new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+      {
+        offset: 0,
+        color: isDark
+          ? "rgba(139, 124, 255, 0.30)"
+          : "rgba(102, 87, 245, 0.24)",
+      },
+      {
+        offset: 1,
+        color: isDark
+          ? "rgba(139, 124, 255, 0.01)"
+          : "rgba(102, 87, 245, 0.01)",
+      },
+    ]);
+
+    const sessionsAreaGradient = new echarts.graphic.LinearGradient(
+      0,
+      0,
+      0,
+      1,
+      [
+        {
+          offset: 0,
+          color: isDark
+            ? "rgba(32, 217, 194, 0.25)"
+            : "rgba(32, 201, 167, 0.20)",
+        },
+        {
+          offset: 1,
+          color: isDark
+            ? "rgba(32, 217, 194, 0.01)"
+            : "rgba(32, 201, 167, 0.01)",
+        },
+      ]
+    );
+
+    const chartSeries: AuroraChartOption["series"] = [];
+
+    if (showSessions) {
+      chartSeries.push({
+        name: "Sesiones",
+        type: "line",
+        smooth: 0.35,
+        showSymbol: false,
+        symbol: "circle",
+        symbolSize: 7,
+        itemStyle: {
+          color: tokens.turquoise,
+          borderColor: tokens.surface,
+          borderWidth: 2,
+        },
+        lineStyle: {
+          width: 2.25,
+          color: tokens.turquoise,
+        },
+        areaStyle: {
+          color: sessionsAreaGradient,
+        },
+        emphasis: {
+          focus: "series",
+        },
+        markLine: mode === "sessions" ? markLineConfig : undefined,
+        data: sessionsData,
+      });
+    }
+
+    if (showUsers) {
+      chartSeries.push({
+        name: "Usuarios activos",
+        type: "line",
+        smooth: 0.35,
+        showSymbol: false,
+        symbol: "circle",
+        symbolSize: 7,
+        itemStyle: {
+          color: tokens.primary,
+          borderColor: tokens.surface,
+          borderWidth: 2,
+        },
+        lineStyle: {
+          width: 2.5,
+          color: tokens.primary,
+        },
+        areaStyle: {
+          color: usersAreaGradient,
+        },
+        emphasis: {
+          focus: "series",
+        },
+        markLine:
+          mode === "users" || mode === "both" ? markLineConfig : undefined,
+        data: usersData,
+      });
+    }
+
+    return {
+      grid: {
+        top: mode === "both" ? 44 : 26,
+        right: 16,
+        bottom: 26,
+        left: 12,
+        containLabel: true,
+      },
+      legend: {
+        show: mode === "both",
+        top: 0,
+        left: 0,
+        icon: "circle",
+        itemWidth: 8,
+        itemHeight: 8,
+        itemGap: 16,
+        textStyle: {
+          color: tokens.textSecondary,
+          fontSize: 12,
+        },
+      },
+      tooltip: {
+        trigger: "axis",
+        backgroundColor: tokens.surface,
+        borderColor: tokens.border,
+        borderWidth: 1,
+        padding: [10, 12],
+        axisPointer: {
+          type: "line",
+          lineStyle: {
+            color: tokens.axisPointer,
+            type: "dashed",
+            width: 1,
+          },
+        },
+        formatter: (rawParams: unknown) => {
+          const items = (
+            Array.isArray(rawParams) ? rawParams : [rawParams]
+          ) as TooltipParamItem[];
+          if (items.length === 0) {
+            return "";
+          }
+          const dataIndex = items[0]?.dataIndex ?? 0;
+          const isoDate = dates[dataIndex] ?? "";
+          const formattedDate = escapeHtml(formatDayMonthYearShortAR(isoDate));
+
+          const rowsHtml = items
+            .map((item) => {
+              const name = escapeHtml(String(item.seriesName ?? ""));
+              const dotColor = escapeHtml(
+                typeof item.color === "string" ? item.color : tokens.primary
+              );
+              const val = escapeHtml(formatIntegerAR(Number(item.value ?? 0)));
+              return `<div style="display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:4px;">
+                <span style="display:inline-flex;align-items:center;gap:6px;color:${tokens.textSecondary};font-size:12px;">
+                  <span style="width:8px;height:8px;border-radius:9999px;background:${dotColor};display:inline-block;"></span>
+                  ${name}
+                </span>
+                <span style="font-family:'JetBrains Mono Variable','JetBrains Mono',ui-monospace,monospace;font-weight:600;font-variant-numeric:tabular-nums;color:${tokens.text};font-size:12px;">
+                  ${val}
+                </span>
+              </div>`;
+            })
+            .join("");
+
+          return `<div style="min-width:176px;">
+            <div style="font-weight:600;color:${tokens.text};font-size:12px;margin-bottom:4px;">${formattedDate}</div>
+            ${rowsHtml}
+          </div>`;
+        },
+      },
+      xAxis: {
+        type: "category",
+        boundaryGap: false,
+        data: shortLabels,
+        axisLine: {
+          show: true,
+          lineStyle: { color: tokens.border },
+        },
+        axisTick: { show: false },
+        axisLabel: {
+          color: tokens.textSecondary,
+          fontSize: 11,
+          margin: 12,
+        },
+        splitLine: { show: false },
+      },
+      yAxis: {
+        type: "value",
+        minInterval: 1,
+        axisLine: { show: false },
+        axisTick: { show: false },
+        axisLabel: {
+          color: tokens.textSecondary,
+          fontSize: 11,
+          fontFamily:
+            '"JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace',
+        },
+        splitLine: {
+          show: true,
+          lineStyle: {
+            color: tokens.splitLine,
+            type: "dashed",
+          },
+        },
+      },
+      series: chartSeries,
+    };
+  }, [avgSessions, avgUsers, isDark, mode, orderedSeries]);
+
+  const subtitle = hasActivity
+    ? `Últimos ${days} días en ${scopeName}. Promedio: ${formatDecimalAR(avgUsers)} usuarios/día y ${formatDecimalAR(avgSessions)} sesiones/día.`
+    : `Últimos ${days} días en ${scopeName}.`;
 
   return (
-    <Card>
-      <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="space-y-1">
-          <CardTitle className="text-base font-semibold">
-            Evolución diaria de actividad
-          </CardTitle>
-          <CardDescription>
-            Últimos {days} días en {scopeName.toLowerCase()}.
-            {hasActivity ? (
-              <span className="ml-1.5 font-mono text-xs tabular-nums text-foreground">
-                Promedio: {formatDecimalAR(avgUsers)} usuarios/día y{" "}
-                {formatDecimalAR(avgSessions)} sesiones/día.
-              </span>
-            ) : null}
-          </CardDescription>
-        </div>
-
+    <ChartCard
+      title="Evolución diaria de actividad"
+      subtitle={subtitle}
+      icon="activity"
+      iconAccent="primary"
+      empty={!hasActivity}
+      emptyIcon="activity"
+      emptyTitle={`Sin actividad registrada en los últimos ${days} días`}
+      emptyDescription="Cambiá el rango de días o verificá el envío de eventos mediante core.record_activity."
+      headerAction={
         <div
-          role="group"
-          aria-label="Serie del gráfico"
-          className="inline-flex shrink-0 items-center rounded-lg border border-border bg-muted/40 p-0.5"
+          role="radiogroup"
+          aria-label="Serie del gráfico de actividad"
+          className="inline-flex items-center gap-1 rounded-[10px] border border-border bg-secondary/75 p-1"
         >
-          {MODE_OPTIONS.map((option) => {
-            const isActive = option.value === mode;
+          {MODE_OPTIONS.map((item) => {
+            const isActive = item.value === mode;
             return (
               <button
-                key={option.value}
+                key={item.value}
                 type="button"
-                aria-pressed={isActive}
-                onClick={() => setMode(option.value)}
+                role="radio"
+                aria-checked={isActive}
+                onClick={() => setMode(item.value)}
                 className={cn(
-                  "rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
+                  "inline-flex h-7 cursor-pointer items-center justify-center rounded-lg px-2.5 text-xs font-semibold transition-all duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   isActive
-                    ? "bg-card text-foreground shadow-xs"
+                    ? "bg-card text-foreground shadow-[var(--aurora-shadow-xs)]"
                     : "text-muted-foreground hover:text-foreground"
                 )}
               >
-                {option.label}
+                {item.label}
               </button>
             );
           })}
         </div>
-      </CardHeader>
-
-      <CardContent className="space-y-3">
-        {hasActivity ? (
-          <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
-            {showUsers ? (
-              <span className="inline-flex items-center gap-1.5">
-                <span
-                  className="size-2.5 rounded-full"
-                  style={{ backgroundColor: "var(--chart-1)" }}
-                />
-                <span>Usuarios activos</span>
-              </span>
-            ) : null}
-            {showSessions ? (
-              <span className="inline-flex items-center gap-1.5">
-                <span
-                  className="size-2.5 rounded-full"
-                  style={{ backgroundColor: "var(--chart-2)" }}
-                />
-                <span>Sesiones</span>
-              </span>
-            ) : null}
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-0 w-4 border-t border-dashed border-muted-foreground" />
-              <span className="tabular-nums">
-                Promedio diario ({refAvgLabel})
-              </span>
-            </span>
-          </div>
-        ) : null}
-
-        {!hasActivity ? (
-          <div className="flex h-64 flex-col items-center justify-center rounded-lg border border-dashed border-border p-6 text-center">
-            <p className="text-sm font-medium text-foreground">
-              Sin actividad registrada en los últimos {days} días
-            </p>
-            <p className="mt-1 max-w-md text-xs text-muted-foreground">
-              Cambiá el rango de días o verificá el envío de eventos mediante{" "}
-              <code className="font-mono">core.record_activity</code>.
-            </p>
-          </div>
-        ) : !mounted ? (
-          <div className="h-72 w-full animate-pulse rounded-lg bg-muted/50" />
-        ) : (
-          <div className="h-72 w-full min-w-0">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart
-                data={chartData}
-                margin={{ top: 10, right: 16, left: 0, bottom: 0 }}
-              >
-                <defs>
-                  <linearGradient
-                    id="activityUsersGradient"
-                    x1="0"
-                    y1="0"
-                    x2="0"
-                    y2="1"
-                  >
-                    <stop
-                      offset="0%"
-                      stopColor="var(--chart-1)"
-                      stopOpacity={0.26}
-                    />
-                    <stop
-                      offset="100%"
-                      stopColor="var(--chart-1)"
-                      stopOpacity={0.01}
-                    />
-                  </linearGradient>
-                  <linearGradient
-                    id="activitySessionsGradient"
-                    x1="0"
-                    y1="0"
-                    x2="0"
-                    y2="1"
-                  >
-                    <stop
-                      offset="0%"
-                      stopColor="var(--chart-2)"
-                      stopOpacity={0.22}
-                    />
-                    <stop
-                      offset="100%"
-                      stopColor="var(--chart-2)"
-                      stopOpacity={0.01}
-                    />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid
-                  stroke="var(--border)"
-                  strokeOpacity={0.6}
-                  strokeDasharray="3 3"
-                  vertical={false}
-                />
-                <XAxis
-                  dataKey="shortDate"
-                  tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
-                  axisLine={{ stroke: "var(--border)" }}
-                  tickLine={false}
-                  minTickGap={20}
-                />
-                <YAxis
-                  allowDecimals={false}
-                  tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
-                  axisLine={false}
-                  tickLine={false}
-                  width={36}
-                />
-                <Tooltip
-                  cursor={{
-                    stroke: "var(--border)",
-                    strokeWidth: 1,
-                    strokeDasharray: "3 3",
-                  }}
-                  content={<ActivityTooltip />}
-                />
-                {refAvgValue > 0 ? (
-                  <ReferenceLine
-                    y={refAvgValue}
-                    stroke="var(--muted-foreground)"
-                    strokeDasharray="4 4"
-                    strokeOpacity={0.65}
-                  />
-                ) : null}
-                {showSessions ? (
-                  <Area
-                    type="monotone"
-                    dataKey="total_sessions"
-                    name="total_sessions"
-                    stroke="var(--chart-2)"
-                    strokeWidth={2}
-                    fill="url(#activitySessionsGradient)"
-                    activeDot={{ r: 4, strokeWidth: 0 }}
-                  />
-                ) : null}
-                {showUsers ? (
-                  <Area
-                    type="monotone"
-                    dataKey="active_users"
-                    name="active_users"
-                    stroke="var(--chart-1)"
-                    strokeWidth={2}
-                    fill="url(#activityUsersGradient)"
-                    activeDot={{ r: 4, strokeWidth: 0 }}
-                  />
-                ) : null}
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        )}
-      </CardContent>
-    </Card>
+      }
+    >
+      <EChart
+        option={option}
+        height={316}
+        ariaLabel={`Evolución diaria de actividad en los últimos ${days} días para ${scopeName}`}
+      />
+    </ChartCard>
   );
 }

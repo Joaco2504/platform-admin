@@ -1,97 +1,121 @@
+import { cn } from "cn";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { formatIntegerAR, formatPercentAR } from "@/modules/core/formatters";
+  ChartCard,
+  type ChartCardIconAccent,
+} from "@/components/aurora/chart-card";
+import type { AppIconName } from "@/lib/design/icons";
+import { formatIntegerAR } from "@/modules/core/formatters";
 
 export interface BreakdownRow {
   key: string;
   label: string;
-  sublabel?: string;
+  monoLabel?: boolean;
   value: number;
 }
 
-interface BreakdownCardProps {
+export interface BreakdownCardProps {
   title: string;
   description: string;
+  icon: AppIconName;
+  iconAccent?: ChartCardIconAccent;
   rows: BreakdownRow[];
-  emptyMessage: string;
-  barColorClass?: string;
+  emptyTitle: string;
+  emptyDescription: string;
+  barAccent?: "primary" | "turquoise";
+}
+
+const BAR_GRADIENT_CLASSES: Record<"primary" | "turquoise", string> = {
+  primary:
+    "bg-gradient-to-r from-[#6657F5] to-[#A99BFF] dark:from-[#8B7CFF] dark:to-[#6657F5]",
+  turquoise:
+    "bg-gradient-to-r from-[#20C9A7] to-[#6657F5] dark:from-[#20D9C2] dark:to-[#8B7CFF]",
+};
+
+function formatSharePct(value: number): string {
+  return `${new Intl.NumberFormat("es-AR", {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  }).format(value)}%`;
 }
 
 export function BreakdownCard({
   title,
   description,
+  icon,
+  iconAccent = "primary",
   rows,
-  emptyMessage,
-  barColorClass = "bg-primary",
+  emptyTitle,
+  emptyDescription,
+  barAccent = "primary",
 }: BreakdownCardProps) {
   const sortedRows = [...rows].sort((a, b) => b.value - a.value);
   const total = sortedRows.reduce((acc, row) => acc + row.value, 0);
   const maxVal = sortedRows.reduce((max, row) => Math.max(max, row.value), 0);
+  const isEmpty = sortedRows.length === 0 || total === 0;
 
   return (
-    <Card className="flex flex-col">
-      <CardHeader className="pb-3">
-        <div className="flex items-baseline justify-between gap-2">
-          <CardTitle className="text-base font-semibold">{title}</CardTitle>
-          {total > 0 ? (
-            <span className="font-mono text-xs tabular-nums text-muted-foreground">
-              {formatIntegerAR(total)} total
-            </span>
-          ) : null}
-        </div>
-        <CardDescription>{description}</CardDescription>
-      </CardHeader>
-      <CardContent className="flex-1">
-        {sortedRows.length === 0 || total === 0 ? (
-          <p className="rounded-lg border border-dashed border-border p-4 text-xs text-muted-foreground">
-            {emptyMessage}
-          </p>
-        ) : (
-          <ul className="space-y-3.5">
-            {sortedRows.map((row) => {
-              const sharePct = total > 0 ? (row.value / total) * 100 : 0;
-              const barWidthPct = maxVal > 0 ? (row.value / maxVal) * 100 : 0;
-              return (
-                <li key={row.key} className="space-y-1.5">
-                  <div className="flex items-baseline justify-between gap-2 text-sm">
-                    <div className="min-w-0">
-                      <span className="truncate font-medium text-foreground">
-                        {row.label}
-                      </span>
-                      {row.sublabel ? (
-                        <span className="ml-1.5 font-mono text-[11px] text-muted-foreground">
-                          {row.sublabel}
-                        </span>
-                      ) : null}
-                    </div>
-                    <div className="shrink-0 font-mono text-xs tabular-nums">
-                      <span className="font-semibold text-foreground">
-                        {formatIntegerAR(row.value)}
-                      </span>
-                      <span className="ml-1.5 text-muted-foreground">
-                        {formatPercentAR(sharePct)}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-muted/80">
-                    <div
-                      className={`h-full rounded-full transition-all duration-200 ${barColorClass}`}
-                      style={{
-                        width: `${Math.max(barWidthPct, row.value > 0 ? 3 : 0)}%`,
-                      }}
-                    />
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </CardContent>
-    </Card>
+    <ChartCard
+      title={title}
+      subtitle={description}
+      icon={icon}
+      iconAccent={iconAccent}
+      empty={isEmpty}
+      emptyIcon={icon}
+      emptyTitle={emptyTitle}
+      emptyDescription={emptyDescription}
+      headerAction={
+        !isEmpty ? (
+          <span className="rounded-full border border-border bg-secondary/70 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-muted-foreground tabular-nums">
+            {formatIntegerAR(total)}
+          </span>
+        ) : undefined
+      }
+      className="h-full"
+    >
+      <ul className="space-y-4">
+        {sortedRows.map((row) => {
+          const sharePct = total > 0 ? (row.value / total) * 100 : 0;
+          const barWidthPct = maxVal > 0 ? (row.value / maxVal) * 100 : 0;
+
+          return (
+            <li key={row.key} className="space-y-1.5">
+              <div className="flex items-baseline justify-between gap-3 text-sm">
+                <span
+                  className={cn(
+                    "min-w-0 truncate text-foreground",
+                    row.monoLabel
+                      ? "font-mono text-xs font-semibold"
+                      : "font-medium"
+                  )}
+                >
+                  {row.label}
+                </span>
+
+                <div className="flex shrink-0 items-baseline gap-2 font-mono text-xs tabular-nums">
+                  <span className="font-semibold text-foreground">
+                    {formatIntegerAR(row.value)}
+                  </span>
+                  <span className="w-12 text-right text-muted-foreground">
+                    {formatSharePct(sharePct)}
+                  </span>
+                </div>
+              </div>
+
+              <div className="h-2.5 w-full overflow-hidden rounded-full bg-secondary">
+                <div
+                  className={cn(
+                    "h-full rounded-full transition-[width] duration-[var(--duration-slow)] ease-[var(--ease-aurora)]",
+                    BAR_GRADIENT_CLASSES[barAccent]
+                  )}
+                  style={{
+                    width: `${Math.max(barWidthPct, row.value > 0 ? 4 : 0)}%`,
+                  }}
+                />
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </ChartCard>
   );
 }

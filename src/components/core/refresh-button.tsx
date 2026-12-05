@@ -2,30 +2,34 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { RefreshCw } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { AuroraButton } from "@/components/aurora/button";
 
-interface RefreshButtonProps {
+export interface RefreshButtonProps {
   label?: string;
+  loadingText?: string;
+  className?: string;
 }
 
-export function RefreshButton({ label = "Reintentar" }: RefreshButtonProps) {
+export function RefreshButton({
+  label = "Reintentar",
+  loadingText = "Actualizando",
+  className,
+}: RefreshButtonProps) {
   const router = useRouter();
   const [isPending, startTransition] = React.useTransition();
 
   return (
-    <Button
+    <AuroraButton
       type="button"
-      variant="outline"
-      size="sm"
-      disabled={isPending}
+      variant="secondary"
+      size="md"
+      leftIcon="refresh"
+      loading={isPending}
+      loadingText={loadingText}
+      className={className}
       onClick={() => startTransition(() => router.refresh())}
     >
-      <RefreshCw
-        className={`size-3.5 ${isPending ? "animate-spin" : ""}`}
-        aria-hidden="true"
-      />
-      <span>{label}</span>
-    </Button>
+      {label}
+    </AuroraButton>
   );
 }

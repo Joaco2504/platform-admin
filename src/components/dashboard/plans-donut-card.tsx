@@ -1,46 +1,28 @@
 "use client";
 
 import * as React from "react";
-import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { useTheme } from "next-themes";
+import { ChartCard } from "@/components/aurora/chart-card";
+import { EChart } from "@/components/aurora/echart";
+import { AURORA_CHART_PALETTE } from "@/lib/charts/aurora-themes";
+import type { AuroraChartOption } from "@/lib/charts/echarts-setup";
 import { PLAN_TIER_SHORT_LABELS } from "@/modules/core/constants";
-import { formatIntegerAR, formatPercentAR } from "@/modules/core/formatters";
+import { formatIntegerAR } from "@/modules/core/formatters";
 import type { BreakdownTierItem } from "@/modules/core/types";
 
-const emptySubscribe = () => () => {};
+function formatSharePct(value: number): string {
+  return `${new Intl.NumberFormat("es-AR", {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  }).format(value)}%`;
+}
 
-const TIER_COLORS: Record<string, string> = {
-  premium: "var(--chart-1)",
-  no_ads: "var(--chart-2)",
-  free: "var(--chart-5)",
-};
-
-function DonutTooltip({
-  active,
-  payload,
-}: {
-  active?: boolean;
-  payload?: { name?: string; value?: number; payload?: { pct: number } }[];
-}) {
-  if (!active || !payload || payload.length === 0) {
-    return null;
-  }
-  const item = payload[0];
-  return (
-    <div className="rounded-lg border border-border bg-popover px-2.5 py-1.5 text-xs text-popover-foreground shadow-md">
-      <p className="font-medium text-foreground">{item.name}</p>
-      <p className="font-mono tabular-nums text-muted-foreground">
-        {formatIntegerAR(Number(item.value ?? 0))} usuarios (
-        {formatPercentAR(item.payload?.pct ?? 0)})
-      </p>
-    </div>
-  );
+function escapeHtml(text: string): string {
+  return text
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
 }
 
 interface PlansDonutCardProps {
@@ -49,15 +31,23 @@ interface PlansDonutCardProps {
 }
 
 export function PlansDonutCard({ items, days }: PlansDonutCardProps) {
-  const mounted = React.useSyncExternalStore(
-    emptySubscribe,
-    () => true,
-    () => false
-  );
+  const { resolvedTheme } = useTheme();
+  const isDark = resolvedTheme === "dark";
 
   const { chartItems, total } = React.useMemo(() => {
+    const tokens = isDark
+      ? AURORA_CHART_PALETTE.dark
+      : AURORA_CHART_PALETTE.light;
+
+    const colorMap: Record<string, string> = {
+      free: tokens.info,
+      no_ads: tokens.turquoise,
+      premium: tokens.amber,
+    };
+
     const sorted = [...items].sort((a, b) => b.users - a.users);
     const sum = sorted.reduce((acc, row) => acc + row.users, 0);
+
     return {
       total: sum,
       chartItems: sorted.map((row) => ({
@@ -68,101 +58,144 @@ export function PlansDonutCard({ items, days }: PlansDonutCardProps) {
           ] ?? row.subscription_tier,
         users: row.users,
         pct: sum > 0 ? (row.users / sum) * 100 : 0,
-        color: TIER_COLORS[row.subscription_tier] ?? "var(--chart-3)",
+        color: colorMap[row.subscription_tier] ?? tokens.primary,
       })),
     };
-  }, [items]);
+  }, [isDark, items]);
+
+  const option = React.useMemo<AuroraChartOption>(() => {
+    const tokens = isDark
+      ? AURORA_CHART_PALETTE.dark
+      : AURORA_CHART_PALETTE.light;
+
+    return {
+      tooltip: {
+        trigger: "item",
+        backgroundColor: tokens.surface,
+        borderColor: tokens.border,
+        borderWidth: 1,
+        padding: [8, 12],
+        formatter: (rawParam: unknown) => {
+          const param = rawParam as {
+            name?: string;
+            value?: number;
+            percent?: number;
+            color?: string;
+          };
+          const name = escapeHtml(String(param.name ?? ""));
+          const color = escapeHtml(String(param.color ?? tokens.primary));
+          const count = escapeHtml(formatIntegerAR(Number(param.value ?? 0)));
+          const pct = escapeHtml(formatSharePct(Number(param.percent ?? 0)));
+
+          return `<div style="min-width:150px;">
+            <div style="display:flex;align-items:center;gap:6px;font-weight:600;color:${tokens.text};font-size:12px;">
+              <span style="width:8px;height:8px;border-radius:9999px;background:${color};display:inline-block;"></span>
+              ${name}
+            </div>
+            <div style="margin-top:4px;font-family:'JetBrains Mono Variable','JetBrains Mono',ui-monospace,monospace;font-size:12px;font-variant-numeric:tabular-nums;color:${tokens.textSecondary};">
+              <strong style="color:${tokens.text};">${count}</strong> usuarios (${pct})
+            </div>
+          </div>`;
+        },
+      },
+      series: [
+        {
+          name: "Planes",
+          type: "pie",
+          radius: ["62%", "82%"],
+          center: ["50%", "50%"],
+          padAngle: 3,
+          avoidLabelOverlap: true,
+          itemStyle: {
+            borderRadius: 6,
+            borderColor: tokens.surface,
+            borderWidth: 2,
+          },
+          label: { show: false },
+          labelLine: { show: false },
+          emphasis: {
+            scale: true,
+            scaleSize: 4,
+          },
+          data: chartItems.map((entry) => ({
+            value: entry.users,
+            name: entry.label,
+            itemStyle: {
+              color: entry.color,
+            },
+          })),
+        },
+      ],
+    };
+  }, [chartItems, isDark]);
+
+  const isEmpty = chartItems.length === 0 || total === 0;
 
   return (
-    <Card className="flex flex-col">
-      <CardHeader className="pb-3">
-        <div className="flex items-baseline justify-between gap-2">
-          <CardTitle className="text-base font-semibold">
-            Distribución de planes
-          </CardTitle>
-          {total > 0 ? (
-            <span className="font-mono text-xs tabular-nums text-muted-foreground">
-              {formatIntegerAR(total)} total
+    <ChartCard
+      title="Distribución de planes"
+      subtitle={`Usuarios por plan en los últimos ${days} días.`}
+      icon="crown"
+      iconAccent="amber"
+      empty={isEmpty}
+      emptyIcon="crown"
+      emptyTitle="Sin usuarios con plan en este período"
+      emptyDescription="Ampliá el rango de días o revisá el filtro de aplicación para consultar la distribución."
+      headerAction={
+        !isEmpty ? (
+          <span className="rounded-full border border-border bg-secondary/70 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-muted-foreground tabular-nums">
+            {formatIntegerAR(total)}
+          </span>
+        ) : undefined
+      }
+      className="h-full"
+    >
+      <div className="flex h-full flex-col justify-between gap-4">
+        <div className="relative mx-auto w-full max-w-[216px]">
+          <EChart
+            option={option}
+            height={196}
+            ariaLabel={`Distribución de planes en los últimos ${days} días`}
+          />
+          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+            <span className="font-display text-2xl font-bold tracking-tight text-foreground tabular-nums">
+              {formatIntegerAR(total)}
             </span>
-          ) : null}
+            <span className="text-xs font-medium text-muted-foreground">
+              Usuarios
+            </span>
+          </div>
         </div>
-        <CardDescription>
-          Usuarios por plan en los últimos {days} días.
-        </CardDescription>
-      </CardHeader>
 
-      <CardContent className="flex flex-1 flex-col justify-between gap-4">
-        {chartItems.length === 0 || total === 0 ? (
-          <p className="rounded-lg border border-dashed border-border p-4 text-xs text-muted-foreground">
-            Todavía no hay usuarios con plan registrado en este período.
-          </p>
-        ) : (
-          <>
-            <div className="relative mx-auto h-40 w-40">
-              {mounted ? (
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={chartItems}
-                      dataKey="users"
-                      nameKey="label"
-                      innerRadius={48}
-                      outerRadius={70}
-                      paddingAngle={2}
-                      stroke="none"
-                    >
-                      {chartItems.map((entry) => (
-                        <Cell key={entry.tier} fill={entry.color} />
-                      ))}
-                    </Pie>
-                    <Tooltip content={<DonutTooltip />} />
-                  </PieChart>
-                </ResponsiveContainer>
-              ) : (
-                <div className="h-full w-full animate-pulse rounded-full bg-muted/60" />
-              )}
-              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-                <span className="font-mono text-lg font-semibold tabular-nums text-foreground">
-                  {formatIntegerAR(total)}
+        <ul className="space-y-2.5 border-t border-border/75 pt-3.5 text-xs">
+          {chartItems.map((entry) => (
+            <li
+              key={entry.tier}
+              className="flex items-center justify-between gap-3"
+            >
+              <span className="flex min-w-0 items-center gap-2">
+                <span
+                  aria-hidden="true"
+                  className="size-2.5 shrink-0 rounded-full"
+                  style={{ backgroundColor: entry.color }}
+                />
+                <span className="truncate font-medium text-foreground">
+                  {entry.label}
                 </span>
-                <span className="text-[11px] text-muted-foreground">
-                  usuarios
-                </span>
-              </div>
-            </div>
+              </span>
 
-            <ul className="space-y-2 text-xs">
-              {chartItems.map((entry) => (
-                <li
-                  key={entry.tier}
-                  className="flex items-center justify-between gap-2"
-                >
-                  <span className="flex min-w-0 items-center gap-2">
-                    <span
-                      className="size-2.5 shrink-0 rounded-full"
-                      style={{ backgroundColor: entry.color }}
-                    />
-                    <span className="truncate font-medium text-foreground">
-                      {entry.label}
-                    </span>
-                    <code className="font-mono text-[11px] text-muted-foreground">
-                      {entry.tier}
-                    </code>
-                  </span>
-                  <span className="shrink-0 font-mono tabular-nums">
-                    <span className="font-semibold text-foreground">
-                      {formatIntegerAR(entry.users)}
-                    </span>
-                    <span className="ml-1.5 text-muted-foreground">
-                      {formatPercentAR(entry.pct)}
-                    </span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-      </CardContent>
-    </Card>
+              <span className="flex shrink-0 items-baseline gap-2 font-mono tabular-nums">
+                <span className="font-semibold text-foreground">
+                  {formatIntegerAR(entry.users)}
+                </span>
+                <span className="w-12 text-right text-muted-foreground">
+                  {formatSharePct(entry.pct)}
+                </span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </ChartCard>
   );
 }

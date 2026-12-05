@@ -202,15 +202,17 @@ export async function getDashboardBundle(
   try {
     const admin = createSupabaseAdminClient(session, "core");
 
+    const requestedDays = Math.max(7, params.days);
+
     const [metricsRes, seriesRes, breakdownRes, localitiesRes] =
       await Promise.all([
         admin.rpc("get_dashboard_metrics", { p_app_id: params.appId }),
         admin.rpc("get_activity_series", {
-          p_days: params.days,
+          p_days: requestedDays,
           p_app_id: params.appId,
         }),
         admin.rpc("get_app_breakdown", {
-          p_days: params.days,
+          p_days: requestedDays,
           p_app_id: params.appId,
         }),
         admin.from("localities").select("id, name"),
@@ -265,11 +267,13 @@ export async function getDashboardBundle(
     const rawSeries = Array.isArray(seriesRes.data)
       ? (seriesRes.data as Record<string, unknown>[])
       : [];
-    const series: ActivitySeriesPoint[] = rawSeries.map((point) => ({
-      activity_date: String(point.activity_date ?? ""),
-      active_users: toNumber(point.active_users),
-      total_sessions: toNumber(point.total_sessions),
-    }));
+    const series: ActivitySeriesPoint[] = rawSeries
+      .map((point) => ({
+        activity_date: String(point.activity_date ?? ""),
+        active_users: toNumber(point.active_users),
+        total_sessions: toNumber(point.total_sessions),
+      }))
+      .sort((a, b) => a.activity_date.localeCompare(b.activity_date));
 
     const localityNameMap = new Map<string, string>();
     if (!localitiesRes.error && Array.isArray(localitiesRes.data)) {

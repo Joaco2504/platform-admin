@@ -1,11 +1,26 @@
 import type { ReactNode } from "react";
 import { cn } from "cn";
+import { AppIcon } from "@/components/aurora/app-icon";
 import { EmptyState } from "@/components/aurora/empty-state";
 import type { AppIconName } from "@/lib/design/icons";
+
+export type ChartCardIconAccent = "primary" | "turquoise" | "amber" | "info";
+
+const ICON_ACCENT_CLASSES: Record<ChartCardIconAccent, string> = {
+  primary:
+    "bg-[color-mix(in_srgb,var(--aurora-primary)_13%,transparent)] text-primary",
+  turquoise:
+    "bg-[color-mix(in_srgb,var(--aurora-turquoise)_14%,transparent)] text-[#0E7A65] dark:text-[#20D9C2]",
+  amber:
+    "bg-[color-mix(in_srgb,var(--aurora-amber)_16%,transparent)] text-[#9F5504] dark:text-[#FFB454]",
+  info: "bg-[color-mix(in_srgb,var(--aurora-info)_14%,transparent)] text-[#1267A8] dark:text-[#38A9F5]",
+};
 
 export interface ChartCardProps {
   title: string;
   subtitle?: string;
+  icon?: AppIconName;
+  iconAccent?: ChartCardIconAccent;
   headerAction?: ReactNode;
   loading?: boolean;
   empty?: boolean;
@@ -22,6 +37,8 @@ export interface ChartCardProps {
 export function ChartCard({
   title,
   subtitle,
+  icon,
+  iconAccent = "primary",
   headerAction,
   loading = false,
   empty = false,
@@ -42,13 +59,25 @@ export function ChartCard({
       )}
     >
       <header className="flex flex-wrap items-start justify-between gap-3 border-b border-border/80 px-5 py-4">
-        <div className="min-w-0 space-y-0.5">
-          <h2 className="font-display text-base font-bold tracking-tight text-foreground">
-            {title}
-          </h2>
-          {subtitle ? (
-            <p className="text-xs text-muted-foreground">{subtitle}</p>
+        <div className="flex min-w-0 items-start gap-3">
+          {icon ? (
+            <span
+              className={cn(
+                "mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg",
+                ICON_ACCENT_CLASSES[iconAccent]
+              )}
+            >
+              <AppIcon name={icon} size="sm" />
+            </span>
           ) : null}
+          <div className="min-w-0 space-y-0.5">
+            <h2 className="font-display text-base font-bold tracking-tight text-foreground">
+              {title}
+            </h2>
+            {subtitle ? (
+              <p className="text-xs text-muted-foreground">{subtitle}</p>
+            ) : null}
+          </div>
         </div>
         {headerAction ? (
           <div className="flex shrink-0 items-center gap-2">{headerAction}</div>
