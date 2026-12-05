@@ -1,40 +1,47 @@
 "use client";
 
 import * as React from "react";
-import { Check, Loader2, Pencil, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { cn } from "cn";
+import { IconButton } from "@/components/aurora/icon-button";
+import {
+  notifyError,
+  notifySuccess,
+} from "@/components/aurora/toast-notification";
 import { updateUserProfileNameAction } from "@/modules/core/actions/users";
 
-interface InlineNameEditorProps {
+export interface InlineNameEditorProps {
   userId: string;
   initialName: string | null;
-  onSuccess: (message: string) => void;
+  isEditing?: boolean;
+  onEditingChange?: (editing: boolean) => void;
+  showTriggerButton?: boolean;
+  nameClassName?: string;
+  inputClassName?: string;
+  onSuccess?: (message: string) => void;
 }
 
-export function InlineNameEditor({
+function InlineNameEditInput({
   userId,
   initialName,
+  inputClassName,
+  onClose,
   onSuccess,
-}: InlineNameEditorProps) {
-  const [isEditing, setIsEditing] = React.useState(false);
+}: {
+  userId: string;
+  initialName: string | null;
+  inputClassName?: string;
+  onClose: () => void;
+  onSuccess?: (message: string) => void;
+}) {
   const [draft, setDraft] = React.useState(initialName ?? "");
   const [inlineError, setInlineError] = React.useState<string | null>(null);
   const [isPending, startTransition] = React.useTransition();
 
-  const displayName = initialName?.trim() || "Sin nombre";
-
-  function openEditor() {
-    setDraft(initialName ?? "");
-    setInlineError(null);
-    setIsEditing(true);
-  }
-
   function cancelEdit() {
-    if (isPending) return;
-    setDraft(initialName ?? "");
-    setInlineError(null);
-    setIsEditing(false);
+    if (isPending) {
+      return;
+    }
+    onClose();
   }
 
   function saveName() {
@@ -48,8 +55,7 @@ export function InlineNameEditor({
       return;
     }
     if (trimmed === (initialName ?? "").trim()) {
-      setIsEditing(false);
-      setInlineError(null);
+      onClose();
       return;
     }
 
@@ -62,37 +68,23 @@ export function InlineNameEditor({
 
       if (!result.ok) {
         setInlineError(result.error);
+        notifyError("No se pudo guardar el nombre", {
+          description: result.error,
+        });
         return;
       }
 
-      setIsEditing(false);
-      onSuccess(result.message);
+      onClose();
+      notifySuccess(result.message);
+      onSuccess?.(result.message);
     });
-  }
-
-  if (!isEditing) {
-    return (
-      <div className="group/name inline-flex min-w-0 items-center gap-1">
-        <span className="truncate font-medium text-foreground">
-          {displayName}
-        </span>
-        <button
-          type="button"
-          onClick={openEditor}
-          aria-label={`Editar nombre de ${displayName}`}
-          title="Editar nombre"
-          className="inline-flex size-5 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-70 transition-colors hover:bg-muted hover:text-foreground group-hover/name:opacity-100 focus-visible:opacity-100"
-        >
-          <Pencil className="size-3" />
-        </button>
-      </div>
-    );
   }
 
   return (
     <div className="space-y-1">
-      <div className="flex items-center gap-1">
-        <Input
+      <div className="flex items-center gap-1.5">
+        <input
+          type="text"
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={(event) => {
@@ -110,37 +102,102 @@ export function InlineNameEditor({
           placeholder="Nombre completo"
           aria-label="Editar nombre completo"
           aria-invalid={Boolean(inlineError)}
-          className="h-7 w-44 bg-background px-2 text-xs sm:w-52"
-        />
-        <Button
-          type="button"
-          size="icon-xs"
-          disabled={isPending}
-          aria-label="Guardar nombre"
-          title="Guardar nombre"
-          onClick={saveName}
-        >
-          {isPending ? (
-            <Loader2 className="size-3 animate-spin" />
-          ) : (
-            <Check className="size-3" />
+          className={cn(
+            "h-8 w-44 rounded-lg border bg-card px-2.5 text-xs text-foreground placeholder:text-muted-foreground outline-none transition-colors focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/35 disabled:opacity-50 sm:w-52",
+            inlineError ? "border-[var(--aurora-error)]" : "border-border",
+            inputClassName
           )}
-        </Button>
-        <Button
-          type="button"
-          size="icon-xs"
+        />
+        <IconButton
+          icon="check"
+          size="sm"
+          variant="primary"
+          loading={isPending}
+          label="Guardar nombre"
+          tooltip="Guardar"
+          onClick={saveName}
+          className="size-7 rounded-lg"
+        />
+        <IconButton
+          icon="close"
+          size="sm"
           variant="ghost"
           disabled={isPending}
-          aria-label="Cancelar edición"
-          title="Cancelar"
+          label="Cancelar edición"
+          tooltip="Cancelar"
           onClick={cancelEdit}
-        >
-          <X className="size-3" />
-        </Button>
+          className="size-7 rounded-lg"
+        />
       </div>
       {inlineError ? (
-        <p className="text-[11px] text-destructive">{inlineError}</p>
+        <p className="text-[11px] font-medium text-[var(--aurora-error)]">
+          {inlineError}
+        </p>
       ) : null}
     </div>
+  );
+}
+
+export function InlineNameEditor({
+  userId,
+  initialName,
+  isEditing: controlledEditing,
+  onEditingChange,
+  showTriggerButton = true,
+  nameClassName,
+  inputClassName,
+  onSuccess,
+}: InlineNameEditorProps) {
+  const [internalEditing, setInternalEditing] = React.useState(false);
+  const isControlled = typeof controlledEditing === "boolean";
+  const isEditing = isControlled ? controlledEditing : internalEditing;
+
+  const setEditing = React.useCallback(
+    (next: boolean) => {
+      if (!isControlled) {
+        setInternalEditing(next);
+      }
+      onEditingChange?.(next);
+    },
+    [isControlled, onEditingChange]
+  );
+
+  const displayName = initialName?.trim() || "Sin nombre";
+
+  if (!isEditing) {
+    return (
+      <div className="group/name inline-flex min-w-0 items-center gap-1">
+        <span
+          className={cn(
+            "truncate font-semibold text-foreground",
+            nameClassName
+          )}
+        >
+          {displayName}
+        </span>
+        {showTriggerButton ? (
+          <IconButton
+            icon="edit"
+            size="sm"
+            variant="ghost"
+            label={`Editar nombre de ${displayName}`}
+            tooltip="Editar nombre"
+            onClick={() => setEditing(true)}
+            className="size-6 rounded-md opacity-70 group-hover/name:opacity-100 focus-visible:opacity-100"
+          />
+        ) : null}
+      </div>
+    );
+  }
+
+  return (
+    <InlineNameEditInput
+      key={`${userId}-${initialName ?? ""}`}
+      userId={userId}
+      initialName={initialName}
+      inputClassName={inputClassName}
+      onClose={() => setEditing(false)}
+      onSuccess={onSuccess}
+    />
   );
 }

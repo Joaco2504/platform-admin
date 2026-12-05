@@ -1,9 +1,17 @@
 "use client";
 
 import * as React from "react";
-import { AlertCircle, Loader2, Plus } from "lucide-react";
 import { cn } from "cn";
-import { Button } from "@/components/ui/button";
+import { AppIcon } from "@/components/aurora/app-icon";
+import { ApplicationBadge } from "@/components/aurora/application-badge";
+import { AuroraButton } from "@/components/aurora/button";
+import { ErrorState } from "@/components/aurora/error-state";
+import { Modal } from "@/components/aurora/modal";
+import { PlanBadge } from "@/components/aurora/plan-badge";
+import {
+  notifyError,
+  notifySuccess,
+} from "@/components/aurora/toast-notification";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -50,18 +58,11 @@ export interface SuspendRequest {
   appName: string;
 }
 
-function statusDotClass(status: MembershipStatus): string {
-  if (status === "suspended") return "bg-destructive";
-  if (status === "pending_verification") return "bg-primary";
-  return "bg-secondary";
-}
-
 interface MembershipQuickPopoverProps {
   userId: string;
   userName: string;
   membership: UserMembershipSummary;
   isOwnAccount: boolean;
-  onSuccess: (message: string) => void;
   onRequestSuspend: (request: SuspendRequest) => void;
 }
 
@@ -71,7 +72,6 @@ function MembershipPopoverBody({
   membership,
   isOwnAccount,
   onClose,
-  onSuccess,
   onRequestSuspend,
 }: MembershipQuickPopoverProps & { onClose: () => void }) {
   const [tier, setTier] = React.useState<CorePlanTier>(
@@ -91,7 +91,8 @@ function MembershipPopoverBody({
   const effectiveDate = tier === "free" ? "" : expiresDate;
   const planDirty =
     tier !== membership.subscription_tier ||
-    effectiveDate !== (membership.subscription_tier === "free" ? "" : initialDate);
+    effectiveDate !==
+      (membership.subscription_tier === "free" ? "" : initialDate);
   const statusDirty = status !== membership.status;
   const statusBlockedOnSelf = isOwnAccount && status !== "active";
 
@@ -109,10 +110,13 @@ function MembershipPopoverBody({
 
       if (!result.ok) {
         setErrorMsg(result.error);
+        notifyError("No se pudo actualizar el plan", {
+          description: result.error,
+        });
         return;
       }
 
-      onSuccess(result.message);
+      notifySuccess(result.message);
       onClose();
     });
   }
@@ -140,35 +144,35 @@ function MembershipPopoverBody({
 
       if (!result.ok) {
         setErrorMsg(result.error);
+        notifyError("No se pudo actualizar el estado", {
+          description: result.error,
+        });
         return;
       }
 
-      onSuccess(result.message);
+      notifySuccess(result.message);
       onClose();
     });
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3.5">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-foreground">
+          <p className="truncate font-display text-sm font-bold text-foreground">
             {membership.app_name}
           </p>
           <p className="font-mono text-[11px] text-muted-foreground">
             {membership.app_id}
           </p>
         </div>
-        <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
+        <span className="shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums">
           {formatCompactDateTimeAR(membership.last_seen_at)}
         </span>
       </div>
 
       {errorMsg ? (
-        <div className="flex items-start gap-1.5 rounded-md border border-destructive/30 bg-destructive/10 p-2 text-xs text-destructive">
-          <AlertCircle className="mt-0.5 size-3.5 shrink-0" />
-          <span>{errorMsg}</span>
-        </div>
+        <ErrorState compact title="Error al guardar" description={errorMsg} />
       ) : null}
 
       {/* Plan y vencimiento */}
@@ -176,7 +180,7 @@ function MembershipPopoverBody({
         <div className="flex items-center justify-between gap-2">
           <Label
             htmlFor={`quick-tier-${userId}-${membership.app_id}`}
-            className="text-xs font-medium"
+            className="text-xs font-semibold text-foreground"
           >
             Plan
           </Label>
@@ -191,7 +195,11 @@ function MembershipPopoverBody({
           <Select
             value={tier}
             onValueChange={(value) => {
-              if (value === "free" || value === "no_ads" || value === "premium") {
+              if (
+                value === "free" ||
+                value === "no_ads" ||
+                value === "premium"
+              ) {
                 setTier(value);
                 if (value === "free") {
                   setExpiresDate("");
@@ -203,11 +211,11 @@ function MembershipPopoverBody({
             <SelectTrigger
               id={`quick-tier-${userId}-${membership.app_id}`}
               size="sm"
-              className="w-full bg-background"
+              className="w-full rounded-lg bg-background"
             >
               <SelectValue>{PLAN_TIER_SHORT_LABELS[tier]}</SelectValue>
             </SelectTrigger>
-            <SelectContent>
+            <SelectContent className="rounded-xl">
               <SelectItem value="free">Gratuito</SelectItem>
               <SelectItem value="no_ads">
                 {isKarrito ? "Sin anuncios (basic_2usd)" : "Sin anuncios"}
@@ -224,12 +232,12 @@ function MembershipPopoverBody({
             value={tier === "free" ? "" : expiresDate}
             onChange={(event) => setExpiresDate(event.target.value)}
             disabled={isPending || tier === "free"}
-            className="h-7 bg-background text-xs"
+            className="h-7 rounded-lg bg-background font-mono text-xs"
           />
         </div>
 
         {isKarrito ? (
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-[11px] leading-relaxed text-muted-foreground">
             En Karrito: <code className="font-mono">no_ads</code> equivale a{" "}
             <code className="font-mono">basic_2usd</code> y{" "}
             <code className="font-mono">premium</code> a{" "}
@@ -237,18 +245,17 @@ function MembershipPopoverBody({
           </p>
         ) : null}
 
-        <Button
+        <AuroraButton
           type="button"
-          size="xs"
-          className="w-full"
-          disabled={isPending || !planDirty}
+          variant="primary"
+          size="sm"
+          fullWidth
+          loading={isPending}
+          disabled={!planDirty}
           onClick={handleSavePlan}
         >
-          {isPending ? (
-            <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
-          ) : null}
-          <span>Guardar plan</span>
-        </Button>
+          Guardar plan
+        </AuroraButton>
       </div>
 
       <Separator />
@@ -257,7 +264,7 @@ function MembershipPopoverBody({
       <div className="space-y-2">
         <Label
           htmlFor={`quick-status-${userId}-${membership.app_id}`}
-          className="text-xs font-medium"
+          className="text-xs font-semibold text-foreground"
         >
           Estado de membresía
         </Label>
@@ -278,11 +285,11 @@ function MembershipPopoverBody({
             <SelectTrigger
               id={`quick-status-${userId}-${membership.app_id}`}
               size="sm"
-              className="flex-1 bg-background"
+              className="flex-1 rounded-lg bg-background"
             >
               <SelectValue>{MEMBERSHIP_STATUS_LABELS[status]}</SelectValue>
             </SelectTrigger>
-            <SelectContent>
+            <SelectContent className="rounded-xl">
               <SelectItem value="active">Activa</SelectItem>
               <SelectItem value="suspended" disabled={isOwnAccount}>
                 Suspendida
@@ -293,15 +300,16 @@ function MembershipPopoverBody({
             </SelectContent>
           </Select>
 
-          <Button
+          <AuroraButton
             type="button"
-            size="xs"
-            variant={status === "suspended" ? "destructive" : "outline"}
-            disabled={isPending || !statusDirty || statusBlockedOnSelf}
+            size="sm"
+            variant={status === "suspended" ? "danger" : "secondary"}
+            loading={isPending}
+            disabled={!statusDirty || statusBlockedOnSelf}
             onClick={handleSaveStatus}
           >
             {status === "suspended" ? "Suspender acceso" : "Guardar estado"}
-          </Button>
+          </AuroraButton>
         </div>
 
         {isOwnAccount ? (
@@ -319,7 +327,7 @@ export function MembershipQuickPopover(props: MembershipQuickPopoverProps) {
   const { membership } = props;
 
   const isSuspended = membership.status === "suspended";
-  const isPremium = membership.subscription_tier === "premium";
+  const isPendingVerification = membership.status === "pending_verification";
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -328,28 +336,47 @@ export function MembershipQuickPopover(props: MembershipQuickPopoverProps) {
           <button
             type="button"
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
+              "inline-flex cursor-pointer items-center gap-1 rounded-full border p-0.5 pr-1.5 transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring",
               isSuspended
-                ? "border-destructive/40 bg-destructive/10 text-destructive hover:bg-destructive/15"
-                : isPremium
-                  ? "border-primary/40 bg-primary/10 text-foreground hover:bg-primary/15"
-                  : "border-border bg-background text-foreground hover:border-primary/50 hover:bg-muted/60"
+                ? "border-[color-mix(in_srgb,var(--aurora-error)_45%,transparent)] bg-[color-mix(in_srgb,var(--aurora-error)_10%,var(--card))] hover:border-[var(--aurora-error)]"
+                : isPendingVerification
+                  ? "border-[color-mix(in_srgb,var(--aurora-warning)_45%,transparent)] bg-[color-mix(in_srgb,var(--aurora-warning)_10%,var(--card))] hover:border-[var(--aurora-warning)]"
+                  : "border-border bg-card hover:border-primary/45 hover:bg-secondary/45"
             )}
             title={`Editar membresía en ${membership.app_name}`}
           />
         }
       >
-        <span
-          className={cn("size-1.5 shrink-0 rounded-full", statusDotClass(membership.status))}
-          aria-hidden="true"
+        <ApplicationBadge
+          appId={membership.app_id}
+          name={membership.app_name}
+          className="border-transparent bg-transparent px-1.5 py-0"
         />
-        <span className="font-medium">{membership.app_name}</span>
-        <span className="text-muted-foreground">
-          {PLAN_TIER_SHORT_LABELS[membership.subscription_tier]}
-        </span>
+        <PlanBadge
+          tier={membership.subscription_tier}
+          className="px-2 py-0 text-[11px]"
+        />
+        {isSuspended ? (
+          <AppIcon
+            name="ban"
+            size="xs"
+            label="Membresía suspendida"
+            className="text-[var(--aurora-error)]"
+          />
+        ) : isPendingVerification ? (
+          <AppIcon
+            name="clock"
+            size="xs"
+            label="Verificación pendiente"
+            className="text-[var(--aurora-warning)]"
+          />
+        ) : null}
       </PopoverTrigger>
 
-      <PopoverContent align="start" className="w-80 p-3.5">
+      <PopoverContent
+        align="start"
+        className="w-80 rounded-2xl border border-border bg-popover p-4 shadow-[var(--aurora-shadow-lg)]"
+      >
         {open ? (
           <MembershipPopoverBody
             key={`${membership.id || membership.app_id}-${membership.updated_at}`}
@@ -362,24 +389,26 @@ export function MembershipQuickPopover(props: MembershipQuickPopoverProps) {
   );
 }
 
-interface AssignAppQuickPopoverProps {
+export interface AssignMembershipModalProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   userId: string;
   userName: string;
   unassignedApps: AppSelectorOption[];
   isOwnAccount: boolean;
-  onSuccess: (message: string) => void;
   onRequestSuspend: (request: SuspendRequest) => void;
 }
 
-function AssignAppPopoverBody({
+function AssignMembershipModalBody({
   userId,
   userName,
   unassignedApps,
   isOwnAccount,
   onClose,
-  onSuccess,
   onRequestSuspend,
-}: AssignAppQuickPopoverProps & { onClose: () => void }) {
+}: Omit<AssignMembershipModalProps, "open" | "onOpenChange"> & {
+  onClose: () => void;
+}) {
   const [appId, setAppId] = React.useState(unassignedApps[0]?.id ?? "");
   const [tier, setTier] = React.useState<CorePlanTier>("free");
   const [expiresDate, setExpiresDate] = React.useState("");
@@ -407,10 +436,13 @@ function AssignAppPopoverBody({
 
       if (!result.ok) {
         setErrorMsg(result.error);
+        notifyError("No se pudo asignar el plan", {
+          description: result.error,
+        });
         return;
       }
 
-      onSuccess(result.message);
+      notifySuccess(result.message);
       onClose();
     });
   }
@@ -439,34 +471,28 @@ function AssignAppPopoverBody({
 
       if (!result.ok) {
         setErrorMsg(result.error);
+        notifyError("No se pudo aplicar el estado", {
+          description: result.error,
+        });
         return;
       }
 
-      onSuccess(result.message);
+      notifySuccess(result.message);
       onClose();
     });
   }
 
   return (
-    <div className="space-y-3">
-      <div>
-        <p className="text-sm font-semibold text-foreground">
-          Asignar aplicación
-        </p>
-        <p className="text-xs text-muted-foreground">
-          Creá membresía para {userName} en otra aplicación.
-        </p>
-      </div>
-
+    <div className="space-y-4">
       {errorMsg ? (
-        <div className="flex items-start gap-1.5 rounded-md border border-destructive/30 bg-destructive/10 p-2 text-xs text-destructive">
-          <AlertCircle className="mt-0.5 size-3.5 shrink-0" />
-          <span>{errorMsg}</span>
-        </div>
+        <ErrorState compact title="Error al guardar" description={errorMsg} />
       ) : null}
 
-      <div className="space-y-1">
-        <Label htmlFor={`assign-app-${userId}`} className="text-xs">
+      <div className="space-y-1.5">
+        <Label
+          htmlFor={`assign-app-modal-${userId}`}
+          className="text-xs font-semibold text-foreground"
+        >
           Aplicación
         </Label>
         <Select
@@ -477,13 +503,12 @@ function AssignAppPopoverBody({
           disabled={isPending}
         >
           <SelectTrigger
-            id={`assign-app-${userId}`}
-            size="sm"
-            className="w-full bg-background"
+            id={`assign-app-modal-${userId}`}
+            className="h-9 w-full rounded-[10px] bg-background"
           >
-            <SelectValue>{selectedApp?.name ?? "Elegir"}</SelectValue>
+            <SelectValue>{selectedApp?.name ?? "Elegir aplicación"}</SelectValue>
           </SelectTrigger>
-          <SelectContent>
+          <SelectContent className="rounded-xl">
             {unassignedApps.map((app) => (
               <SelectItem key={app.id} value={app.id}>
                 {app.name}
@@ -493,15 +518,30 @@ function AssignAppPopoverBody({
         </Select>
       </div>
 
-      <div className="space-y-2">
-        <Label htmlFor={`assign-tier-${userId}`} className="text-xs">
-          Plan inicial
-        </Label>
-        <div className="grid grid-cols-2 gap-2">
+      <div className="space-y-2.5">
+        <div className="flex items-center justify-between">
+          <Label
+            htmlFor={`assign-tier-modal-${userId}`}
+            className="text-xs font-semibold text-foreground"
+          >
+            Plan inicial
+          </Label>
+          {isKarrito ? (
+            <code className="font-mono text-[11px] text-muted-foreground">
+              {CORE_TO_KARRITO_PLAN_MAP[tier]}
+            </code>
+          ) : null}
+        </div>
+
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <Select
             value={tier}
             onValueChange={(value) => {
-              if (value === "free" || value === "no_ads" || value === "premium") {
+              if (
+                value === "free" ||
+                value === "no_ads" ||
+                value === "premium"
+              ) {
                 setTier(value);
                 if (value === "free") setExpiresDate("");
               }
@@ -509,13 +549,12 @@ function AssignAppPopoverBody({
             disabled={isPending}
           >
             <SelectTrigger
-              id={`assign-tier-${userId}`}
-              size="sm"
-              className="w-full bg-background"
+              id={`assign-tier-modal-${userId}`}
+              className="h-9 w-full rounded-[10px] bg-background"
             >
               <SelectValue>{PLAN_TIER_SHORT_LABELS[tier]}</SelectValue>
             </SelectTrigger>
-            <SelectContent>
+            <SelectContent className="rounded-xl">
               <SelectItem value="free">Gratuito</SelectItem>
               <SelectItem value="no_ads">
                 {isKarrito ? "Sin anuncios (basic_2usd)" : "Sin anuncios"}
@@ -532,12 +571,12 @@ function AssignAppPopoverBody({
             value={tier === "free" ? "" : expiresDate}
             onChange={(event) => setExpiresDate(event.target.value)}
             disabled={isPending || tier === "free"}
-            className="h-7 bg-background text-xs"
+            className="h-9 rounded-[10px] bg-background font-mono text-xs"
           />
         </div>
 
         {isKarrito ? (
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             En Karrito: <code className="font-mono">no_ads</code> aplica{" "}
             <code className="font-mono">basic_2usd</code> y{" "}
             <code className="font-mono">premium</code> aplica{" "}
@@ -545,27 +584,29 @@ function AssignAppPopoverBody({
           </p>
         ) : null}
 
-        <Button
+        <AuroraButton
           type="button"
-          size="xs"
-          className="w-full"
-          disabled={isPending || !effectiveAppId}
+          variant="primary"
+          size="md"
+          fullWidth
+          loading={isPending}
+          disabled={!effectiveAppId}
           onClick={handleAssignPlan}
         >
-          {isPending ? (
-            <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
-          ) : null}
-          <span>Asignar plan</span>
-        </Button>
+          Asignar plan
+        </AuroraButton>
       </div>
 
       <Separator />
 
-      <div className="space-y-2">
-        <Label htmlFor={`assign-status-${userId}`} className="text-xs">
+      <div className="space-y-2.5">
+        <Label
+          htmlFor={`assign-status-modal-${userId}`}
+          className="text-xs font-semibold text-foreground"
+        >
           O definir solo estado
         </Label>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Select
             value={status}
             onValueChange={(value) => {
@@ -580,13 +621,12 @@ function AssignAppPopoverBody({
             disabled={isPending}
           >
             <SelectTrigger
-              id={`assign-status-${userId}`}
-              size="sm"
-              className="flex-1 bg-background"
+              id={`assign-status-modal-${userId}`}
+              className="h-9 flex-1 rounded-[10px] bg-background"
             >
               <SelectValue>{MEMBERSHIP_STATUS_LABELS[status]}</SelectValue>
             </SelectTrigger>
-            <SelectContent>
+            <SelectContent className="rounded-xl">
               <SelectItem value="active">Activa</SelectItem>
               <SelectItem value="suspended" disabled={isOwnAccount}>
                 Suspendida
@@ -597,57 +637,50 @@ function AssignAppPopoverBody({
             </SelectContent>
           </Select>
 
-          <Button
+          <AuroraButton
             type="button"
-            size="xs"
-            variant={status === "suspended" ? "destructive" : "outline"}
-            disabled={
-              isPending ||
-              !effectiveAppId ||
-              (isOwnAccount && status !== "active")
-            }
+            size="md"
+            variant={status === "suspended" ? "danger" : "secondary"}
+            loading={isPending}
+            disabled={!effectiveAppId || (isOwnAccount && status !== "active")}
             onClick={handleAssignStatus}
           >
             {status === "suspended" ? "Suspender acceso" : "Aplicar estado"}
-          </Button>
+          </AuroraButton>
         </div>
       </div>
     </div>
   );
 }
 
-export function AssignAppQuickPopover(props: AssignAppQuickPopoverProps) {
-  const [open, setOpen] = React.useState(false);
-
-  if (props.unassignedApps.length === 0) {
-    return null;
-  }
-
+export function AssignMembershipModal({
+  open,
+  onOpenChange,
+  userId,
+  userName,
+  unassignedApps,
+  isOwnAccount,
+  onRequestSuspend,
+}: AssignMembershipModalProps) {
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger
-        render={
-          <Button
-            type="button"
-            variant="outline"
-            size="icon-xs"
-            aria-label={`Asignar aplicación a ${props.userName}`}
-            title="Asignar aplicación"
-          />
-        }
-      >
-        <Plus className="size-3" />
-      </PopoverTrigger>
-
-      <PopoverContent align="start" className="w-80 p-3.5">
-        {open ? (
-          <AssignAppPopoverBody
-            key={props.unassignedApps.map((a) => a.id).join(",")}
-            {...props}
-            onClose={() => setOpen(false)}
-          />
-        ) : null}
-      </PopoverContent>
-    </Popover>
+    <Modal
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Agregar membresía"
+      description={`Asigná una aplicación de core.apps a ${userName}.`}
+      size="sm"
+    >
+      {open && unassignedApps.length > 0 ? (
+        <AssignMembershipModalBody
+          key={`${userId}-${unassignedApps.map((a) => a.id).join(",")}`}
+          userId={userId}
+          userName={userName}
+          unassignedApps={unassignedApps}
+          isOwnAccount={isOwnAccount}
+          onClose={() => onOpenChange(false)}
+          onRequestSuspend={onRequestSuspend}
+        />
+      ) : null}
+    </Modal>
   );
 }

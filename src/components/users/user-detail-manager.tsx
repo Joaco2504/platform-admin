@@ -1,36 +1,18 @@
 "use client";
 
 import * as React from "react";
+import { cn } from "cn";
+import { AppIcon } from "@/components/aurora/app-icon";
+import { ApplicationBadge } from "@/components/aurora/application-badge";
+import { AuroraButton } from "@/components/aurora/button";
+import { ConfirmationDialog } from "@/components/aurora/confirmation-dialog";
+import { EmptyState } from "@/components/aurora/empty-state";
+import { PlanBadge } from "@/components/aurora/plan-badge";
+import { StatusBadge } from "@/components/aurora/status-badge";
 import {
-  AlertCircle,
-  Ban,
-  CheckCircle2,
-  CreditCard,
-  Loader2,
-  Plus,
-  RotateCcw,
-  ShieldCheck,
-} from "lucide-react";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+  notifyError,
+  notifySuccess,
+} from "@/components/aurora/toast-notification";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -41,16 +23,13 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
-import {
-  GlobalStatusBadge,
-  MembershipStatusBadge,
-  PlanTierBadge,
-} from "@/components/users/user-status-badges";
+import { InlineNameEditor } from "@/components/users/inline-name-editor";
 import {
   setUserStatusAction,
   setUserSubscriptionAction,
 } from "@/modules/core/actions/users";
 import {
+  GLOBAL_USER_STATUS_LABELS,
   MEMBERSHIP_ROLE_LABELS,
   MEMBERSHIP_STATUS_LABELS,
   PLAN_TIER_SHORT_LABELS,
@@ -59,6 +38,7 @@ import {
   dateInputARToIso,
   formatDateAR,
   formatDateTimeAR,
+  getUserInitials,
   toDateInputValueAR,
 } from "@/modules/core/formatters";
 import type {
@@ -79,7 +59,7 @@ function isTaxiyaApp(appId: string): boolean {
 }
 
 interface PendingConfirmAction {
-  kind: "ban_global" | "suspend_app";
+  kind: "ban_global" | "reactivate_global" | "suspend_app";
   appId: string | null;
   appName: string | null;
 }
@@ -125,251 +105,275 @@ function MembershipCard({
   const statusChanged = selectedStatus !== membership.status;
   const statusBlockedOnSelf = isOwnAccount && selectedStatus !== "active";
 
-  const initialDateValue = toDateInputValueAR(membership.subscription_expires_at);
+  const initialDateValue = toDateInputValueAR(
+    membership.subscription_expires_at
+  );
   const effectiveDate = selectedTier === "free" ? "" : expiresDate;
   const planChanged =
     selectedTier !== membership.subscription_tier ||
-    effectiveDate !== (membership.subscription_tier === "free" ? "" : initialDateValue);
+    effectiveDate !==
+      (membership.subscription_tier === "free" ? "" : initialDateValue);
+
+  const membershipTone =
+    membership.status === "suspended"
+      ? "error"
+      : membership.status === "pending_verification"
+        ? "warning"
+        : "success";
 
   return (
-    <Card>
-      <CardHeader className="pb-3">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div>
-            <CardTitle className="text-base font-semibold">
-              {membership.app_name}
-            </CardTitle>
-            <CardDescription className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-              <code className="font-mono">{membership.app_id}</code>
-              <span>Rol: {roleLabel}</span>
-            </CardDescription>
+    <article className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--aurora-shadow-xs)]">
+      {/* Encabezado de la membresía */}
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border/80 px-5 py-4">
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <ApplicationBadge
+              appId={membership.app_id}
+              name={membership.app_name}
+            />
+            <PlanBadge
+              tier={membership.subscription_tier}
+              subtitle={
+                isKarrito
+                  ? CORE_TO_KARRITO_PLAN_MAP[membership.subscription_tier]
+                  : undefined
+              }
+            />
+            <StatusBadge
+              tone={membershipTone}
+              label={MEMBERSHIP_STATUS_LABELS[membership.status]}
+            />
           </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <MembershipStatusBadge status={membership.status} />
-            <PlanTierBadge tier={membership.subscription_tier} />
-          </div>
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+            <code className="font-mono">{membership.app_id}</code>
+            <span aria-hidden="true" className="text-border">
+              ·
+            </span>
+            <span>Rol: {roleLabel}</span>
+          </p>
         </div>
-      </CardHeader>
 
-      <CardContent className="space-y-4">
-        <dl className="grid gap-2 rounded-lg border border-border bg-muted/30 p-3 text-xs sm:grid-cols-3">
+        <dl className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs">
           <div>
-            <dt className="text-muted-foreground">Vencimiento del plan</dt>
-            <dd className="mt-0.5 font-medium tabular-nums">
-              {membership.subscription_expires_at
-                ? formatDateTimeAR(membership.subscription_expires_at)
-                : "Sin vencimiento"}
+            <dt className="text-muted-foreground">Versión</dt>
+            <dd className="font-mono font-semibold text-foreground tabular-nums">
+              {membership.last_app_version
+                ? membership.last_app_version
+                : "Sin versión"}
             </dd>
           </div>
           <div>
             <dt className="text-muted-foreground">Última actividad</dt>
-            <dd className="mt-0.5 font-medium tabular-nums">
+            <dd className="font-mono font-semibold text-foreground tabular-nums">
               {membership.last_seen_at
                 ? formatDateTimeAR(membership.last_seen_at)
                 : "Sin actividad"}
             </dd>
           </div>
           <div>
-            <dt className="text-muted-foreground">Versión instalada</dt>
-            <dd className="mt-0.5 font-mono font-medium">
-              {membership.last_app_version
-                ? `v${membership.last_app_version}`
-                : "Sin versión"}
+            <dt className="text-muted-foreground">Vencimiento del plan</dt>
+            <dd className="font-mono font-semibold text-foreground tabular-nums">
+              {membership.subscription_expires_at
+                ? formatDateTimeAR(membership.subscription_expires_at)
+                : "Sin vencimiento"}
             </dd>
           </div>
         </dl>
+      </div>
 
-        <div className="grid gap-4 lg:grid-cols-2">
-          {/* Control de estado por aplicación */}
-          <div className="space-y-2.5 rounded-lg border border-border p-3">
-            <p className="text-xs font-medium text-foreground">
-              Estado en {membership.app_name}
-            </p>
-            <div className="flex flex-wrap items-end gap-2">
-              <div className="min-w-40 flex-1 space-y-1">
-                <Label
-                  htmlFor={`status-${membership.app_id}`}
-                  className="text-xs text-muted-foreground"
-                >
-                  Estado de membresía
-                </Label>
-                <Select
-                  value={selectedStatus}
-                  onValueChange={(value) => {
-                    if (
-                      value === "active" ||
-                      value === "suspended" ||
-                      value === "pending_verification"
-                    ) {
-                      setSelectedStatus(value);
-                    }
-                  }}
-                  disabled={isMutating}
-                >
-                  <SelectTrigger
-                    id={`status-${membership.app_id}`}
-                    size="sm"
-                    className="w-full bg-background"
-                  >
-                    <SelectValue>
-                      {MEMBERSHIP_STATUS_LABELS[selectedStatus]}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="active">Activa</SelectItem>
-                    <SelectItem value="suspended" disabled={isOwnAccount}>
-                      Suspendida
-                    </SelectItem>
-                    <SelectItem
-                      value="pending_verification"
-                      disabled={isOwnAccount}
-                    >
-                      Pendiente
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
+      {/* Controles de estado y suscripción */}
+      <div className="grid divide-y divide-border/80 lg:grid-cols-2 lg:divide-x lg:divide-y-0">
+        {/* Estado de acceso */}
+        <div className="space-y-3 p-5">
+          <p className="flex items-center gap-2 font-display text-sm font-bold text-foreground">
+            <AppIcon name="shield" size="sm" className="text-primary" />
+            <span>Estado en {membership.app_name}</span>
+          </p>
 
-              <Button
-                type="button"
-                size="sm"
-                variant={
-                  selectedStatus === "suspended" ? "destructive" : "outline"
-                }
-                disabled={isMutating || !statusChanged || statusBlockedOnSelf}
-                onClick={() =>
-                  onStatusSubmit(
-                    membership.app_id,
-                    membership.app_name,
-                    selectedStatus
-                  )
-                }
+          <div className="flex flex-wrap items-end gap-2.5">
+            <div className="min-w-44 flex-1 space-y-1.5">
+              <Label
+                htmlFor={`status-${membership.app_id}`}
+                className="text-xs font-medium text-muted-foreground"
               >
-                {selectedStatus === "suspended"
-                  ? "Suspender acceso"
-                  : "Guardar estado"}
-              </Button>
+                Estado de membresía
+              </Label>
+              <Select
+                value={selectedStatus}
+                onValueChange={(value) => {
+                  if (
+                    value === "active" ||
+                    value === "suspended" ||
+                    value === "pending_verification"
+                  ) {
+                    setSelectedStatus(value);
+                  }
+                }}
+                disabled={isMutating}
+              >
+                <SelectTrigger
+                  id={`status-${membership.app_id}`}
+                  className="h-9 w-full rounded-[10px] bg-background"
+                >
+                  <SelectValue>
+                    {MEMBERSHIP_STATUS_LABELS[selectedStatus]}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent className="rounded-xl">
+                  <SelectItem value="active">Activa</SelectItem>
+                  <SelectItem value="suspended" disabled={isOwnAccount}>
+                    Suspendida
+                  </SelectItem>
+                  <SelectItem
+                    value="pending_verification"
+                    disabled={isOwnAccount}
+                  >
+                    Pendiente
+                  </SelectItem>
+                </SelectContent>
+              </Select>
             </div>
-            {isOwnAccount ? (
-              <p className="text-xs text-muted-foreground">
-                No podés suspender tu propia cuenta de superadministrador.
-              </p>
+
+            <AuroraButton
+              type="button"
+              size="md"
+              variant={selectedStatus === "suspended" ? "danger" : "secondary"}
+              loading={isMutating}
+              disabled={!statusChanged || statusBlockedOnSelf}
+              onClick={() =>
+                onStatusSubmit(
+                  membership.app_id,
+                  membership.app_name,
+                  selectedStatus
+                )
+              }
+            >
+              {selectedStatus === "suspended"
+                ? "Suspender acceso"
+                : "Guardar estado"}
+            </AuroraButton>
+          </div>
+
+          {isOwnAccount ? (
+            <p className="text-xs text-muted-foreground">
+              No podés suspender tu propia cuenta de superadministrador.
+            </p>
+          ) : null}
+        </div>
+
+        {/* Plan y suscripción */}
+        <div className="space-y-3 p-5">
+          <div className="flex items-center justify-between gap-2">
+            <p className="flex items-center gap-2 font-display text-sm font-bold text-foreground">
+              <AppIcon
+                name="crown"
+                size="sm"
+                className="text-[var(--aurora-amber)]"
+              />
+              <span>Plan y vencimiento</span>
+            </p>
+            {isKarrito ? (
+              <code className="rounded-md bg-secondary px-2 py-0.5 font-mono text-[11px] text-muted-foreground">
+                karrito: {CORE_TO_KARRITO_PLAN_MAP[selectedTier]}
+              </code>
             ) : null}
           </div>
 
-          {/* Control de plan y vencimiento */}
-          <div className="space-y-2.5 rounded-lg border border-border p-3">
-            <div className="flex items-center justify-between gap-2">
-              <p className="flex items-center gap-1.5 text-xs font-medium text-foreground">
-                <CreditCard
-                  className="size-3.5 text-primary"
-                  aria-hidden="true"
-                />
-                <span>Plan y suscripción</span>
-              </p>
-              {isKarrito ? (
-                <code className="font-mono text-[11px] text-muted-foreground">
-                  karrito: {CORE_TO_KARRITO_PLAN_MAP[selectedTier]}
-                </code>
-              ) : null}
-            </div>
-
-            <div className="grid gap-2 sm:grid-cols-2">
-              <div className="space-y-1">
-                <Label
-                  htmlFor={`tier-${membership.app_id}`}
-                  className="text-xs text-muted-foreground"
-                >
-                  Plan
-                </Label>
-                <Select
-                  value={selectedTier}
-                  onValueChange={(value) => {
-                    if (
-                      value === "free" ||
-                      value === "no_ads" ||
-                      value === "premium"
-                    ) {
-                      setSelectedTier(value);
-                      if (value === "free") {
-                        setExpiresDate("");
-                      }
-                    }
-                  }}
-                  disabled={isMutating}
-                >
-                  <SelectTrigger
-                    id={`tier-${membership.app_id}`}
-                    size="sm"
-                    className="w-full bg-background"
-                  >
-                    <SelectValue>
-                      {PLAN_TIER_SHORT_LABELS[selectedTier]}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="free">Gratuito (free)</SelectItem>
-                    <SelectItem value="no_ads">
-                      {isKarrito
-                        ? "Sin anuncios (basic_2usd)"
-                        : "Sin anuncios (no_ads)"}
-                    </SelectItem>
-                    <SelectItem value="premium">
-                      {isKarrito
-                        ? "Premium (pro_3usd)"
-                        : "Premium (premium)"}
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-1">
-                <Label
-                  htmlFor={`expires-${membership.app_id}`}
-                  className="text-xs text-muted-foreground"
-                >
-                  Vencimiento (opcional)
-                </Label>
-                <Input
-                  id={`expires-${membership.app_id}`}
-                  type="date"
-                  value={selectedTier === "free" ? "" : expiresDate}
-                  onChange={(event) => setExpiresDate(event.target.value)}
-                  disabled={isMutating || selectedTier === "free"}
-                  className="h-7 bg-background text-xs"
-                />
-              </div>
-            </div>
-
-            {isKarrito ? (
-              <p className="text-xs text-muted-foreground">
-                Equivalencia en Karrito: <code className="font-mono">no_ads</code>{" "}
-                aplica <code className="font-mono">basic_2usd</code> y{" "}
-                <code className="font-mono">premium</code> aplica{" "}
-                <code className="font-mono">pro_3usd</code>.
-              </p>
-            ) : null}
-
-            <div className="flex justify-end">
-              <Button
-                type="button"
-                size="sm"
-                disabled={isMutating || !planChanged}
-                onClick={() =>
-                  onSubscriptionSubmit(
-                    membership.app_id,
-                    selectedTier,
-                    selectedTier === "free" ? "" : expiresDate
-                  )
-                }
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label
+                htmlFor={`tier-${membership.app_id}`}
+                className="text-xs font-medium text-muted-foreground"
               >
-                Guardar plan
-              </Button>
+                Plan
+              </Label>
+              <Select
+                value={selectedTier}
+                onValueChange={(value) => {
+                  if (
+                    value === "free" ||
+                    value === "no_ads" ||
+                    value === "premium"
+                  ) {
+                    setSelectedTier(value);
+                    if (value === "free") {
+                      setExpiresDate("");
+                    }
+                  }
+                }}
+                disabled={isMutating}
+              >
+                <SelectTrigger
+                  id={`tier-${membership.app_id}`}
+                  className="h-9 w-full rounded-[10px] bg-background"
+                >
+                  <SelectValue>
+                    {PLAN_TIER_SHORT_LABELS[selectedTier]}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent className="rounded-xl">
+                  <SelectItem value="free">Gratuito (free)</SelectItem>
+                  <SelectItem value="no_ads">
+                    {isKarrito
+                      ? "Sin anuncios (basic_2usd)"
+                      : "Sin anuncios (no_ads)"}
+                  </SelectItem>
+                  <SelectItem value="premium">
+                    {isKarrito ? "Premium (pro_3usd)" : "Premium (premium)"}
+                  </SelectItem>
+                </SelectContent>
+              </Select>
             </div>
+
+            <div className="space-y-1.5">
+              <Label
+                htmlFor={`expires-${membership.app_id}`}
+                className="text-xs font-medium text-muted-foreground"
+              >
+                Vencimiento (opcional)
+              </Label>
+              <Input
+                id={`expires-${membership.app_id}`}
+                type="date"
+                value={selectedTier === "free" ? "" : expiresDate}
+                onChange={(event) => setExpiresDate(event.target.value)}
+                disabled={isMutating || selectedTier === "free"}
+                className="h-9 rounded-[10px] bg-background font-mono text-xs"
+              />
+            </div>
+          </div>
+
+          {isKarrito ? (
+            <p className="text-xs text-muted-foreground">
+              Equivalencia en Karrito:{" "}
+              <code className="font-mono">no_ads</code> aplica{" "}
+              <code className="font-mono">basic_2usd</code> y{" "}
+              <code className="font-mono">premium</code> aplica{" "}
+              <code className="font-mono">pro_3usd</code>.
+            </p>
+          ) : null}
+
+          <div className="flex justify-end">
+            <AuroraButton
+              type="button"
+              variant="primary"
+              size="md"
+              loading={isMutating}
+              disabled={!planChanged}
+              onClick={() =>
+                onSubscriptionSubmit(
+                  membership.app_id,
+                  selectedTier,
+                  selectedTier === "free" ? "" : expiresDate
+                )
+              }
+            >
+              Guardar plan
+            </AuroraButton>
           </div>
         </div>
-      </CardContent>
-    </Card>
+      </div>
+    </article>
   );
 }
 
@@ -390,6 +394,11 @@ export function UserDetailManager({
     profile.email?.trim() ||
     profile.phone?.trim() ||
     profile.id;
+  const initials = getUserInitials(
+    profile.full_name,
+    profile.email,
+    profile.phone
+  );
 
   const existingAppIds = React.useMemo(
     () => new Set(profile.memberships.map((m) => m.app_id)),
@@ -400,6 +409,7 @@ export function UserDetailManager({
     [availableApps, existingAppIds]
   );
 
+  const [isEditingName, setIsEditingName] = React.useState(false);
   const [newAppId, setNewAppId] = React.useState<string>(
     unassignedApps[0]?.id ?? ""
   );
@@ -410,10 +420,6 @@ export function UserDetailManager({
 
   const [pendingConfirm, setPendingConfirm] =
     React.useState<PendingConfirmAction | null>(null);
-  const [feedback, setFeedback] = React.useState<{
-    type: "success" | "error";
-    text: string;
-  } | null>(null);
   const [isMutating, startTransition] = React.useTransition();
 
   const effectiveNewAppId = unassignedApps.some((a) => a.id === newAppId)
@@ -422,23 +428,27 @@ export function UserDetailManager({
   const effectiveNewApp = unassignedApps.find(
     (a) => a.id === effectiveNewAppId
   );
+  const isNewAppKarrito = effectiveNewAppId === KARRITO_APP_ID;
 
   function executeStatusChange(
     appId: string | null,
     nextStatus: "active" | "banned" | "suspended" | "pending_verification"
   ) {
-    setFeedback(null);
     startTransition(async () => {
       const result = await setUserStatusAction({
         p_user_id: profile.id,
         p_app_id: appId,
         p_status: nextStatus,
       });
-      setFeedback(
-        result.ok
-          ? { type: "success", text: result.message }
-          : { type: "error", text: result.error }
-      );
+
+      if (result.ok) {
+        notifySuccess(result.message);
+      } else {
+        notifyError("No se pudo actualizar el estado", {
+          description: result.error,
+        });
+      }
+
       setPendingConfirm(null);
     });
   }
@@ -456,7 +466,11 @@ export function UserDetailManager({
       return;
     }
 
-    executeStatusChange(null, "active");
+    setPendingConfirm({
+      kind: "reactivate_global",
+      appId: null,
+      appName: null,
+    });
   }
 
   function handleAppStatusSubmit(
@@ -484,7 +498,6 @@ export function UserDetailManager({
     tier: CorePlanTier,
     expiresDateInput: string
   ) {
-    setFeedback(null);
     const expiresIso =
       tier === "free" ? null : dateInputARToIso(expiresDateInput);
 
@@ -495,11 +508,14 @@ export function UserDetailManager({
         p_tier: tier,
         p_expires_at: expiresIso,
       });
-      setFeedback(
-        result.ok
-          ? { type: "success", text: result.message }
-          : { type: "error", text: result.error }
-      );
+
+      if (result.ok) {
+        notifySuccess(result.message);
+      } else {
+        notifyError("No se pudo actualizar el plan", {
+          description: result.error,
+        });
+      }
     });
   }
 
@@ -511,6 +527,10 @@ export function UserDetailManager({
       executeStatusChange(null, "banned");
       return;
     }
+    if (pendingConfirm.kind === "reactivate_global") {
+      executeStatusChange(null, "active");
+      return;
+    }
     if (pendingConfirm.appId) {
       executeStatusChange(pendingConfirm.appId, "suspended");
     }
@@ -519,122 +539,168 @@ export function UserDetailManager({
   return (
     <div className="space-y-6">
       {/* Encabezado del perfil */}
-      <Card>
-        <CardHeader className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <CardTitle className="text-xl font-semibold tracking-tight">
-                {displayName}
-              </CardTitle>
-              <GlobalStatusBadge status={profile.global_status} />
-              {profile.is_superadmin ? (
-                <Badge className="gap-1 bg-primary text-primary-foreground">
-                  <ShieldCheck className="size-3.5" aria-hidden="true" />
-                  Superadministrador
-                </Badge>
-              ) : null}
+      <section
+        aria-label="Resumen del perfil"
+        className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--aurora-shadow-sm)]"
+      >
+        <div
+          className="flex flex-col gap-4 border-b border-border/80 px-6 py-5 sm:flex-row sm:items-start sm:justify-between"
+          style={{
+            backgroundImage:
+              "linear-gradient(90deg, color-mix(in srgb, var(--aurora-primary) 7%, var(--card)), var(--card))",
+          }}
+        >
+          <div className="flex min-w-0 items-start gap-4">
+            <div
+              aria-hidden="true"
+              className={cn(
+                "flex size-13 shrink-0 items-center justify-center rounded-2xl font-display text-lg font-extrabold",
+                profile.global_status === "banned"
+                  ? "bg-[color-mix(in_srgb,var(--aurora-error)_16%,transparent)] text-[#B83248] dark:text-[#FF8A9B]"
+                  : "bg-[color-mix(in_srgb,var(--aurora-primary)_16%,transparent)] text-primary"
+              )}
+            >
+              {initials}
             </div>
-            <CardDescription className="font-mono text-xs">
-              {profile.id}
-            </CardDescription>
+
+            <div className="min-w-0 space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <InlineNameEditor
+                  userId={profile.id}
+                  initialName={profile.full_name}
+                  isEditing={isEditingName}
+                  onEditingChange={setIsEditingName}
+                  showTriggerButton={false}
+                  nameClassName="font-display text-xl font-extrabold tracking-tight"
+                  inputClassName="h-9 w-56 text-sm sm:w-72"
+                />
+
+                <StatusBadge
+                  tone={profile.global_status === "banned" ? "error" : "success"}
+                  label={GLOBAL_USER_STATUS_LABELS[profile.global_status]}
+                />
+
+                {profile.is_superadmin ? (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-primary/35 bg-[color-mix(in_srgb,var(--aurora-primary)_13%,transparent)] px-2.5 py-0.5 text-xs font-semibold text-primary">
+                    <AppIcon name="shieldCheck" size="xs" />
+                    <span>Superadmin</span>
+                  </span>
+                ) : null}
+              </div>
+
+              <p className="font-mono text-xs text-muted-foreground">
+                {profile.id}
+              </p>
+            </div>
           </div>
 
-          <div className="flex flex-col items-start gap-1 sm:items-end">
-            {profile.global_status === "active" ? (
-              <Button
-                type="button"
-                variant="destructive"
-                size="sm"
-                disabled={isMutating || isOwnAccount}
-                onClick={handleGlobalStatusClick}
-              >
-                <Ban className="size-3.5" aria-hidden="true" />
-                <span>Banear cuenta</span>
-              </Button>
-            ) : (
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                disabled={isMutating}
-                onClick={handleGlobalStatusClick}
-              >
-                <RotateCcw className="size-3.5" aria-hidden="true" />
-                <span>Reactivar cuenta</span>
-              </Button>
-            )}
+          <div className="flex flex-col items-start gap-1.5 sm:items-end">
+            <div className="flex flex-wrap items-center gap-2">
+              {!isEditingName ? (
+                <AuroraButton
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  leftIcon="edit"
+                  onClick={() => setIsEditingName(true)}
+                >
+                  Editar nombre
+                </AuroraButton>
+              ) : null}
+
+              {profile.global_status === "active" ? (
+                <AuroraButton
+                  type="button"
+                  variant="danger"
+                  size="sm"
+                  leftIcon="ban"
+                  disabled={isMutating || isOwnAccount}
+                  onClick={handleGlobalStatusClick}
+                >
+                  Banear cuenta
+                </AuroraButton>
+              ) : (
+                <AuroraButton
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  leftIcon="checkCircle"
+                  disabled={isMutating}
+                  onClick={handleGlobalStatusClick}
+                >
+                  Reactivar cuenta
+                </AuroraButton>
+              )}
+            </div>
+
             {isOwnAccount ? (
               <p className="text-xs text-muted-foreground">
                 Cuenta propia en sesión; baneo deshabilitado.
               </p>
             ) : null}
           </div>
-        </CardHeader>
+        </div>
 
-        <CardContent>
-          <dl className="grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
-            <div>
-              <dt className="text-xs text-muted-foreground">Correo</dt>
-              <dd className="mt-0.5 truncate font-medium">
-                {profile.email || "Sin correo"}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs text-muted-foreground">Teléfono</dt>
-              <dd className="mt-0.5 font-mono text-xs font-medium">
-                {profile.phone || "Sin teléfono"}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs text-muted-foreground">
-                Localidad por defecto
-              </dt>
-              <dd className="mt-0.5 font-medium">
-                {profile.default_locality_name || "Sin localidad"}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs text-muted-foreground">Fecha de alta</dt>
-              <dd className="mt-0.5 tabular-nums font-medium">
-                {formatDateAR(profile.created_at)}
-              </dd>
-            </div>
-          </dl>
-        </CardContent>
-      </Card>
+        {/* Metadatos del perfil */}
+        <dl className="grid grid-cols-1 divide-y divide-border/80 text-sm sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
+          <div className="px-6 py-4">
+            <dt className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+              <AppIcon name="mail" size="xs" />
+              <span>Correo</span>
+            </dt>
+            <dd className="mt-1 truncate font-medium text-foreground">
+              {profile.email || "Sin correo"}
+            </dd>
+          </div>
+          <div className="px-6 py-4">
+            <dt className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+              <AppIcon name="app" size="xs" />
+              <span>Teléfono</span>
+            </dt>
+            <dd className="mt-1 font-mono text-xs font-semibold text-foreground tabular-nums">
+              {profile.phone || "Sin teléfono"}
+            </dd>
+          </div>
+          <div className="px-6 py-4">
+            <dt className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+              <AppIcon name="mapPin" size="xs" />
+              <span>Localidad</span>
+            </dt>
+            <dd className="mt-1 font-medium text-foreground">
+              {profile.default_locality_name || "Sin localidad"}
+            </dd>
+          </div>
+          <div className="px-6 py-4">
+            <dt className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+              <AppIcon name="calendar" size="xs" />
+              <span>Fecha de alta</span>
+            </dt>
+            <dd className="mt-1 font-mono text-xs font-semibold text-foreground tabular-nums">
+              {formatDateAR(profile.created_at)}
+            </dd>
+          </div>
+        </dl>
+      </section>
 
-      {feedback ? (
-        <Alert variant={feedback.type === "error" ? "destructive" : "default"}>
-          {feedback.type === "error" ? (
-            <AlertCircle className="size-4" />
-          ) : (
-            <CheckCircle2 className="size-4 text-secondary" />
-          )}
-          <AlertDescription>{feedback.text}</AlertDescription>
-        </Alert>
-      ) : null}
-
-      {/* Bloque de membresías por aplicación */}
+      {/* Membresías por aplicación */}
       <section aria-label="Membresías por aplicación" className="space-y-4">
         <div>
-          <h2 className="text-lg font-semibold tracking-tight">
+          <h2 className="font-display text-lg font-bold tracking-tight text-foreground">
             Membresías por aplicación
           </h2>
           <p className="text-xs text-muted-foreground">
-            Estado de acceso y plan sincronizados mediante los RPC de{" "}
-            <code className="font-mono">core</code>.
+            Estado de acceso y suscripción sincronizados mediante los RPC del
+            esquema <code className="font-mono">core</code>.
           </p>
         </div>
 
         {profile.memberships.length === 0 ? (
-          <Card>
-            <CardContent className="py-6 text-sm text-muted-foreground">
-              Este usuario todavía no tiene membresías registradas en{" "}
-              <code className="font-mono">core.app_memberships</code>. Podés
-              asignarle un plan o estado en una aplicación desde el bloque
-              inferior.
-            </CardContent>
-          </Card>
+          <EmptyState
+            compact
+            icon="apps"
+            title="Sin membresías registradas"
+            description="Este usuario todavía no figura en core.app_memberships. Asignale una aplicación desde el bloque inferior."
+          />
         ) : (
           <div className="space-y-4">
             {profile.memberships.map((membership) => (
@@ -650,26 +716,26 @@ export function UserDetailManager({
           </div>
         )}
 
-        {/* Asignar plan o estado en aplicación sin membresía previa */}
+        {/* Asignar en otra aplicación */}
         {unassignedApps.length > 0 ? (
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="flex items-center gap-2 text-base font-semibold">
-                <Plus className="size-4 text-primary" aria-hidden="true" />
+          <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--aurora-shadow-xs)]">
+            <div className="border-b border-border/80 px-5 py-4">
+              <h3 className="flex items-center gap-2 font-display text-base font-bold text-foreground">
+                <AppIcon name="plus" size="sm" className="text-primary" />
                 <span>Asignar en otra aplicación</span>
-              </CardTitle>
-              <CardDescription>
-                Definí plan o estado para una aplicación de{" "}
+              </h3>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Definí plan o estado en una aplicación de{" "}
                 <code className="font-mono">core.apps</code> donde el usuario
-                aún no registra membresía.
-              </CardDescription>
-            </CardHeader>
+                todavía no tiene membresía.
+              </p>
+            </div>
 
-            <CardContent className="space-y-4">
-              <div className="max-w-xs space-y-1">
+            <div className="space-y-5 p-5">
+              <div className="max-w-xs space-y-1.5">
                 <Label
                   htmlFor="assign-app-select"
-                  className="text-xs text-muted-foreground"
+                  className="text-xs font-semibold text-muted-foreground"
                 >
                   Aplicación
                 </Label>
@@ -684,14 +750,13 @@ export function UserDetailManager({
                 >
                   <SelectTrigger
                     id="assign-app-select"
-                    size="sm"
-                    className="w-full bg-background"
+                    className="h-9 w-full rounded-[10px] bg-background"
                   >
                     <SelectValue>
                       {effectiveNewApp?.name ?? "Elegir aplicación"}
                     </SelectValue>
                   </SelectTrigger>
-                  <SelectContent>
+                  <SelectContent className="rounded-xl">
                     {unassignedApps.map((app) => (
                       <SelectItem key={app.id} value={app.id}>
                         {app.name}
@@ -703,17 +768,17 @@ export function UserDetailManager({
 
               <Separator />
 
-              <div className="grid gap-4 lg:grid-cols-2">
+              <div className="grid gap-6 lg:grid-cols-2">
                 {/* Asignar por estado */}
-                <div className="space-y-2.5">
-                  <p className="text-xs font-medium text-foreground">
+                <div className="space-y-3">
+                  <p className="font-display text-sm font-bold text-foreground">
                     Definir estado de membresía
                   </p>
-                  <div className="flex flex-wrap items-end gap-2">
-                    <div className="min-w-40 flex-1 space-y-1">
+                  <div className="flex flex-wrap items-end gap-2.5">
+                    <div className="min-w-44 flex-1 space-y-1.5">
                       <Label
                         htmlFor="assign-app-status"
-                        className="text-xs text-muted-foreground"
+                        className="text-xs font-medium text-muted-foreground"
                       >
                         Estado
                       </Label>
@@ -732,14 +797,13 @@ export function UserDetailManager({
                       >
                         <SelectTrigger
                           id="assign-app-status"
-                          size="sm"
-                          className="w-full bg-background"
+                          className="h-9 w-full rounded-[10px] bg-background"
                         >
                           <SelectValue>
                             {MEMBERSHIP_STATUS_LABELS[newAppStatus]}
                           </SelectValue>
                         </SelectTrigger>
-                        <SelectContent>
+                        <SelectContent className="rounded-xl">
                           <SelectItem value="active">Activa</SelectItem>
                           <SelectItem value="suspended" disabled={isOwnAccount}>
                             Suspendida
@@ -753,14 +817,14 @@ export function UserDetailManager({
                         </SelectContent>
                       </Select>
                     </div>
-                    <Button
+                    <AuroraButton
                       type="button"
-                      size="sm"
+                      size="md"
                       variant={
-                        newAppStatus === "suspended" ? "destructive" : "outline"
+                        newAppStatus === "suspended" ? "danger" : "secondary"
                       }
+                      loading={isMutating}
                       disabled={
-                        isMutating ||
                         !effectiveNewAppId ||
                         (isOwnAccount && newAppStatus !== "active")
                       }
@@ -776,20 +840,28 @@ export function UserDetailManager({
                       {newAppStatus === "suspended"
                         ? "Suspender acceso"
                         : "Aplicar estado"}
-                    </Button>
+                    </AuroraButton>
                   </div>
                 </div>
 
                 {/* Asignar por plan */}
-                <div className="space-y-2.5">
-                  <p className="text-xs font-medium text-foreground">
-                    Asignar plan inicial
-                  </p>
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    <div className="space-y-1">
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-display text-sm font-bold text-foreground">
+                      Asignar plan inicial
+                    </p>
+                    {isNewAppKarrito ? (
+                      <code className="rounded-md bg-secondary px-2 py-0.5 font-mono text-[11px] text-muted-foreground">
+                        karrito: {CORE_TO_KARRITO_PLAN_MAP[newAppTier]}
+                      </code>
+                    ) : null}
+                  </div>
+
+                  <div className="grid gap-2.5 sm:grid-cols-2">
+                    <div className="space-y-1.5">
                       <Label
                         htmlFor="assign-app-tier"
-                        className="text-xs text-muted-foreground"
+                        className="text-xs font-medium text-muted-foreground"
                       >
                         Plan
                       </Label>
@@ -811,22 +883,21 @@ export function UserDetailManager({
                       >
                         <SelectTrigger
                           id="assign-app-tier"
-                          size="sm"
-                          className="w-full bg-background"
+                          className="h-9 w-full rounded-[10px] bg-background"
                         >
                           <SelectValue>
                             {PLAN_TIER_SHORT_LABELS[newAppTier]}
                           </SelectValue>
                         </SelectTrigger>
-                        <SelectContent>
+                        <SelectContent className="rounded-xl">
                           <SelectItem value="free">Gratuito (free)</SelectItem>
                           <SelectItem value="no_ads">
-                            {effectiveNewAppId === KARRITO_APP_ID
+                            {isNewAppKarrito
                               ? "Sin anuncios (basic_2usd)"
                               : "Sin anuncios (no_ads)"}
                           </SelectItem>
                           <SelectItem value="premium">
-                            {effectiveNewAppId === KARRITO_APP_ID
+                            {isNewAppKarrito
                               ? "Premium (pro_3usd)"
                               : "Premium (premium)"}
                           </SelectItem>
@@ -834,10 +905,10 @@ export function UserDetailManager({
                       </Select>
                     </div>
 
-                    <div className="space-y-1">
+                    <div className="space-y-1.5">
                       <Label
                         htmlFor="assign-app-expires"
-                        className="text-xs text-muted-foreground"
+                        className="text-xs font-medium text-muted-foreground"
                       >
                         Vencimiento (opcional)
                       </Label>
@@ -849,105 +920,88 @@ export function UserDetailManager({
                           setNewAppExpires(event.target.value)
                         }
                         disabled={isMutating || newAppTier === "free"}
-                        className="h-7 bg-background text-xs"
+                        className="h-9 rounded-[10px] bg-background font-mono text-xs"
                       />
                     </div>
                   </div>
 
-                  {effectiveNewAppId === KARRITO_APP_ID ? (
+                  {isNewAppKarrito ? (
                     <p className="text-xs text-muted-foreground">
-                      En Karrito, <code className="font-mono">no_ads</code>{" "}
-                      aplica <code className="font-mono">basic_2usd</code> y{" "}
+                      Equivalencia en Karrito:{" "}
+                      <code className="font-mono">no_ads</code> aplica{" "}
+                      <code className="font-mono">basic_2usd</code> y{" "}
                       <code className="font-mono">premium</code> aplica{" "}
                       <code className="font-mono">pro_3usd</code>.
                     </p>
                   ) : null}
 
                   <div className="flex justify-end">
-                    <Button
+                    <AuroraButton
                       type="button"
-                      size="sm"
-                      disabled={isMutating || !effectiveNewAppId}
-                      onClick={() =>
+                      variant="primary"
+                      size="md"
+                      loading={isMutating}
+                      disabled={!effectiveNewAppId}
+                      onClick={() => {
+                        if (!effectiveNewAppId) return;
                         handleSubscriptionSubmit(
                           effectiveNewAppId,
                           newAppTier,
                           newAppTier === "free" ? "" : newAppExpires
-                        )
-                      }
+                        );
+                      }}
                     >
                       Asignar plan
-                    </Button>
+                    </AuroraButton>
                   </div>
                 </div>
               </div>
-            </CardContent>
-          </Card>
+            </div>
+          </section>
         ) : null}
       </section>
 
-      {/* Confirmaciones destructivas: baneo global y suspensión por aplicación */}
-      <AlertDialog
+      {/* Confirmación destructiva / global */}
+      <ConfirmationDialog
         open={Boolean(pendingConfirm)}
-        onOpenChange={(isOpen) => {
-          if (!isOpen && !isMutating) {
+        onOpenChange={(open) => {
+          if (!open && !isMutating) {
             setPendingConfirm(null);
           }
         }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {pendingConfirm?.kind === "ban_global"
-                ? `¿Banear la cuenta de "${displayName}"?`
-                : `¿Suspender el acceso de "${displayName}" en ${pendingConfirm?.appName ?? ""}?`}
-            </AlertDialogTitle>
-            <AlertDialogDescription className="space-y-2">
-              {pendingConfirm?.kind === "ban_global" ? (
-                <span className="block">
-                  La cuenta quedará baneada de forma global en todas las
-                  aplicaciones hasta que la reactives desde esta ficha.
-                </span>
-              ) : (
-                <>
-                  <span className="block">
-                    El usuario quedará suspendido en {pendingConfirm?.appName} y
-                    no podrá usar esa aplicación hasta que cambies su estado a
-                    activa.
-                  </span>
-                  {pendingConfirm?.appId &&
-                  isTaxiyaApp(pendingConfirm.appId) ? (
-                    <span className="block font-medium text-foreground">
-                      En versiones anteriores de TaxiYa la suspensión también
-                      desactiva taxiya.profiles.
-                    </span>
-                  ) : null}
-                </>
-              )}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={isMutating}>Cancelar</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              disabled={isMutating}
-              onClick={handleConfirmPending}
-            >
-              {isMutating ? (
-                <>
-                  <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                  Aplicando
-                </>
-              ) : pendingConfirm?.kind === "ban_global" ? (
-                "Banear cuenta"
-              ) : (
-                "Suspender acceso"
-              )}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title={
+          pendingConfirm?.kind === "ban_global"
+            ? `¿Banear globalmente a "${displayName}"?`
+            : pendingConfirm?.kind === "reactivate_global"
+              ? `¿Reactivar la cuenta de "${displayName}"?`
+              : `¿Suspender el acceso de "${displayName}" en ${pendingConfirm?.appName ?? ""}?`
+        }
+        description={
+          pendingConfirm?.kind === "ban_global"
+            ? "La cuenta quedará bloqueada en todas las aplicaciones del estudio hasta que vuelvas a reactivarla."
+            : pendingConfirm?.kind === "reactivate_global"
+              ? "La cuenta volverá a estado global activo y mantendrá el estado actual de cada aplicación."
+              : pendingConfirm?.appId && isTaxiyaApp(pendingConfirm.appId)
+                ? `El usuario quedará suspendido en ${pendingConfirm.appName} hasta que reactives su membresía. En versiones anteriores de TaxiYa la suspensión también desactiva taxiya.profiles.`
+                : `El usuario quedará suspendido en ${pendingConfirm?.appName ?? ""} hasta que reactives su membresía.`
+        }
+        confirmLabel={
+          pendingConfirm?.kind === "ban_global"
+            ? "Banear cuenta"
+            : pendingConfirm?.kind === "reactivate_global"
+              ? "Reactivar cuenta"
+              : "Suspender acceso"
+        }
+        cancelLabel="Cancelar"
+        variant={
+          pendingConfirm?.kind === "reactivate_global" ? "primary" : "danger"
+        }
+        icon={
+          pendingConfirm?.kind === "reactivate_global" ? "checkCircle" : "ban"
+        }
+        loading={isMutating}
+        onConfirm={handleConfirmPending}
+      />
     </div>
   );
 }

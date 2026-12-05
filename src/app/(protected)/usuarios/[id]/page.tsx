@@ -1,25 +1,12 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { AlertCircle, ArrowLeft, Smartphone } from "lucide-react";
+import { AppIcon } from "@/components/aurora/app-icon";
+import { ApplicationBadge } from "@/components/aurora/application-badge";
+import { AuroraButton } from "@/components/aurora/button";
+import { EmptyState } from "@/components/aurora/empty-state";
+import { ErrorState } from "@/components/aurora/error-state";
+import { LoadingState } from "@/components/aurora/loading-state";
 import { RefreshButton } from "@/components/core/refresh-button";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { UserDetailManager } from "@/components/users/user-detail-manager";
 import { requireSuperadmin } from "@/lib/auth/require-superadmin";
 import {
@@ -32,6 +19,20 @@ import { getUserDetail } from "@/modules/core/users-queries";
 interface UserDetailPageProps {
   params: Promise<{ id: string }>;
   searchParams: Promise<{ app?: string }>;
+}
+
+function UserDetailFallback() {
+  return (
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-6">
+      <div className="flex items-center justify-between gap-3">
+        <div className="h-9 w-36 rounded-[10px] bg-secondary motion-safe:animate-pulse" />
+        <div className="h-9 w-28 rounded-[10px] bg-secondary motion-safe:animate-pulse" />
+      </div>
+      <div className="h-44 rounded-2xl border border-border bg-card motion-safe:animate-pulse" />
+      <div className="h-64 rounded-2xl border border-border bg-card motion-safe:animate-pulse" />
+      <LoadingState variant="table" rows={5} label="Cargando ficha del usuario" />
+    </div>
+  );
 }
 
 async function UserDetailContent({
@@ -48,44 +49,36 @@ async function UserDetailContent({
       : "/usuarios";
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link href={backHref}>
-          <Button type="button" variant="outline" size="sm">
-            <ArrowLeft className="size-4" aria-hidden="true" />
-            <span>Volver a usuarios</span>
-          </Button>
+          <AuroraButton variant="tertiary" size="md" leftIcon="chevronLeft">
+            Volver a usuarios
+          </AuroraButton>
         </Link>
 
         <RefreshButton label="Actualizar" />
       </div>
 
       {!detailRes.ok ? (
-        <Alert variant="destructive">
-          <AlertCircle className="size-4" />
-          <AlertTitle>No se pudo cargar la ficha del usuario</AlertTitle>
-          <AlertDescription>{detailRes.error}</AlertDescription>
-        </Alert>
+        <ErrorState
+          title="No se pudo cargar la ficha del usuario"
+          description={detailRes.error}
+          action={<RefreshButton label="Reintentar" />}
+        />
       ) : !detailRes.data ? (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base font-semibold">
-              Usuario no encontrado
-            </CardTitle>
-            <CardDescription>
-              No existe ningún perfil en{" "}
-              <code className="font-mono">core.profiles</code> con el
-              identificador indicado.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
+        <EmptyState
+          icon="user"
+          title="Usuario no encontrado"
+          description="No existe ningún perfil en core.profiles con el identificador indicado."
+          action={
             <Link href={backHref}>
-              <Button type="button" variant="outline" size="sm">
+              <AuroraButton variant="secondary" size="sm" leftIcon="chevronLeft">
                 Volver a usuarios
-              </Button>
+              </AuroraButton>
             </Link>
-          </CardContent>
-        </Card>
+          }
+        />
       ) : (
         <>
           <UserDetailManager
@@ -94,127 +87,168 @@ async function UserDetailContent({
             currentAdminUserId={session.userId}
           />
 
-          <div className="grid gap-6 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
             {/* Actividad reciente (últimos 15 registros) */}
-            <Card className="lg:col-span-2">
-              <CardHeader>
-                <CardTitle className="text-base font-semibold">
-                  Actividad reciente
-                </CardTitle>
-                <CardDescription>
-                  Últimos 15 registros en{" "}
-                  <code className="font-mono">core.user_activity_daily</code>.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
+            <section
+              aria-label="Actividad diaria reciente"
+              className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--aurora-shadow-xs)] lg:col-span-2"
+            >
+              <header className="flex items-start justify-between gap-3 border-b border-border/80 px-5 py-4">
+                <div className="flex items-start gap-3">
+                  <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-[color-mix(in_srgb,var(--aurora-primary)_13%,transparent)] text-primary">
+                    <AppIcon name="activity" size="sm" />
+                  </span>
+                  <div className="space-y-0.5">
+                    <h2 className="font-display text-base font-bold tracking-tight text-foreground">
+                      Actividad reciente
+                    </h2>
+                    <p className="text-xs text-muted-foreground">
+                      Últimos 15 registros en{" "}
+                      <code className="font-mono">core.user_activity_daily</code>.
+                    </p>
+                  </div>
+                </div>
+              </header>
+
+              <div className="flex-1 p-5">
                 {detailRes.data.recentActivity.length === 0 ? (
-                  <p className="rounded-lg border border-dashed border-border p-4 text-xs text-muted-foreground">
-                    Todavía no hay registros de actividad diaria para este
-                    usuario.
-                  </p>
+                  <EmptyState
+                    compact
+                    icon="activity"
+                    title="Sin actividad registrada"
+                    description="Todavía no hay registros diarios para este usuario."
+                  />
                 ) : (
-                  <div className="rounded-lg border border-border">
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>Fecha</TableHead>
-                          <TableHead>Aplicación</TableHead>
-                          <TableHead className="text-right">Sesiones</TableHead>
-                          <TableHead>Versión</TableHead>
-                          <TableHead>Localidad</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {detailRes.data.recentActivity.map((item, idx) => (
-                          <TableRow
-                            key={`${item.activity_date}-${item.app_id}-${idx}`}
+                  <div className="w-full overflow-x-auto rounded-xl border border-border">
+                    <table className="w-full border-collapse text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-border bg-secondary/55 text-muted-foreground">
+                          <th scope="col" className="px-3.5 py-2.5 font-semibold">
+                            Fecha
+                          </th>
+                          <th scope="col" className="px-3.5 py-2.5 font-semibold">
+                            Aplicación
+                          </th>
+                          <th
+                            scope="col"
+                            className="px-3.5 py-2.5 text-right font-semibold"
                           >
-                            <TableCell className="whitespace-nowrap text-xs tabular-nums">
+                            Sesiones
+                          </th>
+                          <th scope="col" className="px-3.5 py-2.5 font-semibold">
+                            Versión
+                          </th>
+                          <th scope="col" className="px-3.5 py-2.5 font-semibold">
+                            Localidad
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border/80">
+                        {detailRes.data.recentActivity.map((item, idx) => (
+                          <tr
+                            key={`${item.activity_date}-${item.app_id}-${idx}`}
+                            className="transition-colors hover:bg-secondary/40"
+                          >
+                            <td className="px-3.5 py-2.5 font-mono whitespace-nowrap text-foreground tabular-nums">
                               {formatFullDateAR(item.activity_date)}
-                            </TableCell>
-                            <TableCell className="text-xs font-medium">
-                              {item.app_name}
-                            </TableCell>
-                            <TableCell className="text-right font-mono text-xs tabular-nums">
+                            </td>
+                            <td className="px-3.5 py-2.5">
+                              <ApplicationBadge
+                                appId={item.app_id}
+                                name={item.app_name}
+                              />
+                            </td>
+                            <td className="px-3.5 py-2.5 text-right font-mono font-semibold text-foreground tabular-nums">
                               {formatIntegerAR(item.sessions_count)}
-                            </TableCell>
-                            <TableCell className="font-mono text-xs text-muted-foreground">
+                            </td>
+                            <td className="px-3.5 py-2.5 font-mono text-muted-foreground">
                               {item.app_version
-                                ? `v${item.app_version}`
+                                ? item.app_version
                                 : "Sin versión"}
-                            </TableCell>
-                            <TableCell className="text-xs text-muted-foreground">
+                            </td>
+                            <td className="px-3.5 py-2.5 text-muted-foreground">
                               {item.locality_name || "Sin localidad"}
-                            </TableCell>
-                          </TableRow>
+                            </td>
+                          </tr>
                         ))}
-                      </TableBody>
-                    </Table>
+                      </tbody>
+                    </table>
                   </div>
                 )}
-              </CardContent>
-            </Card>
+              </div>
+            </section>
 
-            {/* Resumen de dispositivos (sin tokens crudos) */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-base font-semibold">
-                  <Smartphone
-                    className="size-4 text-secondary"
-                    aria-hidden="true"
-                  />
-                  <span>Dispositivos registrados</span>
-                </CardTitle>
-                <CardDescription>
-                  Resumen de tokens en{" "}
-                  <code className="font-mono">core.device_tokens</code> sin
-                  exponer credenciales FCM.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <div className="flex items-center justify-between rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs">
-                  <span className="text-muted-foreground">Total de tokens</span>
-                  <span className="font-mono text-sm font-semibold tabular-nums">
-                    {formatIntegerAR(detailRes.data.totalDeviceTokens)}
+            {/* Dispositivos registrados (sin tokens crudos) */}
+            <section
+              aria-label="Dispositivos registrados"
+              className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--aurora-shadow-xs)]"
+            >
+              <header className="flex items-start justify-between gap-3 border-b border-border/80 px-5 py-4">
+                <div className="flex items-start gap-3">
+                  <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-[color-mix(in_srgb,var(--aurora-turquoise)_14%,transparent)] text-[#0E7A65] dark:text-[#20D9C2]">
+                    <AppIcon name="app" size="sm" />
                   </span>
+                  <div className="space-y-0.5">
+                    <h2 className="font-display text-base font-bold tracking-tight text-foreground">
+                      Dispositivos registrados
+                    </h2>
+                    <p className="text-xs text-muted-foreground">
+                      Resumen en{" "}
+                      <code className="font-mono">core.device_tokens</code> sin
+                      exponer tokens FCM.
+                    </p>
+                  </div>
                 </div>
 
+                <span className="rounded-full border border-border bg-secondary/70 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-foreground tabular-nums">
+                  {formatIntegerAR(detailRes.data.totalDeviceTokens)}
+                </span>
+              </header>
+
+              <div className="flex-1 p-5">
                 {detailRes.data.deviceSummaries.length === 0 ? (
-                  <p className="rounded-lg border border-dashed border-border p-4 text-xs text-muted-foreground">
-                    No hay dispositivos registrados para notificaciones push.
-                  </p>
+                  <EmptyState
+                    compact
+                    icon="app"
+                    title="Sin dispositivos registrados"
+                    description="Este usuario no tiene tokens activos para notificaciones push."
+                  />
                 ) : (
-                  <ul className="divide-y divide-border rounded-lg border border-border">
+                  <ul className="divide-y divide-border/80 overflow-hidden rounded-xl border border-border">
                     {detailRes.data.deviceSummaries.map((device) => (
                       <li
                         key={`${device.app_id}-${device.platform}`}
-                        className="flex items-center justify-between gap-2 px-3 py-2.5 text-xs"
+                        className="flex items-center justify-between gap-3 px-3.5 py-3 text-xs"
                       >
-                        <div className="min-w-0">
-                          <p className="truncate font-medium text-foreground">
-                            {device.app_name}
-                          </p>
+                        <div className="min-w-0 space-y-1">
+                          <ApplicationBadge
+                            appId={device.app_id}
+                            name={device.app_name}
+                          />
                           <p className="text-muted-foreground">
                             Plataforma:{" "}
-                            <span className="font-mono">{device.platform}</span>
+                            <span className="font-mono font-semibold text-foreground">
+                              {device.platform}
+                            </span>
                           </p>
                           {device.last_updated_at ? (
-                            <p className="text-[11px] tabular-nums text-muted-foreground">
+                            <p className="font-mono text-[11px] text-muted-foreground tabular-nums">
                               Actualizado:{" "}
                               {formatDateTimeAR(device.last_updated_at)}
                             </p>
                           ) : null}
                         </div>
-                        <Badge variant="outline" className="font-mono tabular-nums">
+
+                        <span className="shrink-0 rounded-full border border-border bg-secondary px-2.5 py-0.5 font-mono text-[11px] font-semibold text-foreground tabular-nums">
                           {formatIntegerAR(device.tokens_count)}{" "}
                           {device.tokens_count === 1 ? "token" : "tokens"}
-                        </Badge>
+                        </span>
                       </li>
                     ))}
                   </ul>
                 )}
-              </CardContent>
-            </Card>
+              </div>
+            </section>
           </div>
         </>
       )}
@@ -227,15 +261,7 @@ export default function UserDetailPage({
   searchParams,
 }: UserDetailPageProps) {
   return (
-    <Suspense
-      fallback={
-        <div className="mx-auto w-full max-w-6xl space-y-4">
-          <div className="h-8 w-40 animate-pulse rounded-md bg-muted" />
-          <div className="h-44 animate-pulse rounded-xl border border-border bg-card" />
-          <div className="h-64 animate-pulse rounded-xl border border-border bg-card" />
-        </div>
-      }
-    >
+    <Suspense fallback={<UserDetailFallback />}>
       <UserDetailContent params={params} searchParams={searchParams} />
     </Suspense>
   );

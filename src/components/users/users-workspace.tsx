@@ -16,6 +16,7 @@ interface UsersWorkspaceProps {
   availableApps: AppSelectorOption[];
   currentAdminUserId: string;
   hasActiveFilters: boolean;
+  referenceNowMs: number;
 }
 
 export function UsersWorkspace({
@@ -24,6 +25,7 @@ export function UsersWorkspace({
   availableApps,
   currentAdminUserId,
   hasActiveFilters,
+  referenceNowMs,
 }: UsersWorkspaceProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -38,11 +40,13 @@ export function UsersWorkspace({
       params.set("app", currentApp);
     }
     const query = params.toString();
-    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+    router.replace(query ? `${pathname}?${query}` : pathname, {
+      scroll: false,
+    });
   }, [pathname, router, searchParams]);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <UsersFiltersBar
         searchValue={searchValue}
         onSearchValueChange={setSearchValue}
@@ -60,6 +64,7 @@ export function UsersWorkspace({
         currentAdminUserId={currentAdminUserId}
         hasActiveFilters={hasActiveFilters}
         activeAppId={filters.appId}
+        referenceNowMs={referenceNowMs}
         onClearAllFilters={handleClearAllFilters}
       />
     </div>

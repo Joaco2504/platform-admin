@@ -3,54 +3,38 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import {
-  createColumnHelper,
-  tableFeatures,
-  useTable,
-} from "@tanstack/react-table";
-import {
-  AlertCircle,
-  ArrowUpRight,
-  Ban,
-  CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
-  Loader2,
-  RotateCcw,
-  ShieldCheck,
-} from "lucide-react";
 import { cn } from "cn";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { AppIcon } from "@/components/aurora/app-icon";
+import { AuroraButton } from "@/components/aurora/button";
+import { ConfirmationDialog } from "@/components/aurora/confirmation-dialog";
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+  createAuroraColumnHelper,
+  DataTable,
+} from "@/components/aurora/data-table";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+  AuroraDropdownContent,
+  AuroraDropdownItem,
+  AuroraDropdownMenu,
+  AuroraDropdownSeparator,
+  AuroraDropdownTrigger,
+} from "@/components/aurora/dropdown-menu";
+import { IconButton } from "@/components/aurora/icon-button";
+import { Pagination } from "@/components/aurora/pagination";
+import { StatusBadge } from "@/components/aurora/status-badge";
+import {
+  notifyError,
+  notifySuccess,
+} from "@/components/aurora/toast-notification";
+import { AuroraTooltip } from "@/components/aurora/tooltip";
 import { InlineNameEditor } from "@/components/users/inline-name-editor";
 import {
-  AssignAppQuickPopover,
+  AssignMembershipModal,
   MembershipQuickPopover,
   type SuspendRequest,
 } from "@/components/users/membership-quick-popover";
 import { setUserStatusAction } from "@/modules/core/actions/users";
 import {
   formatCompactDateTimeAR,
-  formatIntegerAR,
   getUserInitials,
 } from "@/modules/core/formatters";
 import type {
@@ -60,11 +44,93 @@ import type {
 } from "@/modules/core/types";
 import { TAXIYA_APP_IDS } from "@/modules/taxiya/constants";
 
-const features = tableFeatures({});
-const columnHelper = createColumnHelper<typeof features, CoreUserListItem>();
+const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
+const columnHelper = createAuroraColumnHelper<CoreUserListItem>();
 
 function isTaxiyaApp(appId: string): boolean {
   return (TAXIYA_APP_IDS as readonly string[]).includes(appId);
+}
+
+interface DerivedUserStatus {
+  kind: "banned" | "inactive" | "active";
+  label: string;
+  tone: "error" | "neutral" | "warning" | "success";
+  tooltip: string | null;
+}
+
+function resolveUserDisplayStatus(
+  user: CoreUserListItem,
+  referenceNowMs: number
+): DerivedUserStatus {
+  if (user.global_status === "banned") {
+    return {
+      kind: "banned",
+      label: "Baneado",
+      tone: "error",
+      tooltip: "Cuenta bloqueada globalmente en todas las aplicaciones.",
+    };
+  }
+
+  const allSuspended =
+    user.memberships.length > 0 &&
+    user.memberships.every((membership) => membership.status === "suspended");
+
+  if (allSuspended) {
+    return {
+      kind: "inactive",
+      label: "Inactivo",
+      tone: "warning",
+      tooltip: "Todas sus membresías están suspendidas.",
+    };
+  }
+
+  if (!user.latest_last_seen_at) {
+    return {
+      kind: "inactive",
+      label: "Inactivo",
+      tone: "neutral",
+      tooltip: "Sin actividad registrada en el sistema.",
+    };
+  }
+
+  const lastSeenMs = Date.parse(user.latest_last_seen_at);
+  if (!Number.isNaN(lastSeenMs) && referenceNowMs - lastSeenMs > THIRTY_DAYS_MS) {
+    return {
+      kind: "inactive",
+      label: "Inactivo",
+      tone: "neutral",
+      tooltip: "Sin actividad en los últimos 30 días.",
+    };
+  }
+
+  return {
+    kind: "active",
+    label: "Activo",
+    tone: "success",
+    tooltip: null,
+  };
+}
+
+function getUserDisplayLabel(user: CoreUserListItem): string {
+  return (
+    user.full_name?.trim() ||
+    user.email?.trim() ||
+    user.phone?.trim() ||
+    "este usuario"
+  );
+}
+
+interface PendingGlobalAction {
+  userId: string;
+  userName: string;
+  targetStatus: "banned" | "active";
+}
+
+interface AssignTarget {
+  userId: string;
+  userName: string;
+  unassignedApps: AppSelectorOption[];
+  isOwnAccount: boolean;
 }
 
 interface UsersTableProps {
@@ -73,6 +139,7 @@ interface UsersTableProps {
   currentAdminUserId: string;
   hasActiveFilters: boolean;
   activeAppId: string | null;
+  referenceNowMs: number;
   onClearAllFilters: () => void;
 }
 
@@ -82,18 +149,21 @@ export function UsersTable({
   currentAdminUserId,
   hasActiveFilters,
   activeAppId,
+  referenceNowMs,
   onClearAllFilters,
 }: UsersTableProps) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
+  const [editingUserId, setEditingUserId] = React.useState<string | null>(null);
+  const [assignTarget, setAssignTarget] = React.useState<AssignTarget | null>(
+    null
+  );
   const [pendingSuspend, setPendingSuspend] =
     React.useState<SuspendRequest | null>(null);
-  const [feedback, setFeedback] = React.useState<{
-    type: "success" | "error";
-    text: string;
-  } | null>(null);
+  const [pendingGlobalAction, setPendingGlobalAction] =
+    React.useState<PendingGlobalAction | null>(null);
   const [isMutating, startTransition] = React.useTransition();
 
   const buildDetailHref = React.useCallback(
@@ -120,7 +190,6 @@ export function UsersTable({
   function confirmSuspend() {
     if (!pendingSuspend) return;
     const req = pendingSuspend;
-    setFeedback(null);
 
     startTransition(async () => {
       const actionResult = await setUserStatusAction({
@@ -129,97 +198,131 @@ export function UsersTable({
         p_status: "suspended",
       });
 
-      setFeedback(
-        actionResult.ok
-          ? { type: "success", text: actionResult.message }
-          : { type: "error", text: actionResult.error }
-      );
+      if (actionResult.ok) {
+        notifySuccess(actionResult.message);
+      } else {
+        notifyError("No se pudo suspender el acceso", {
+          description: actionResult.error,
+        });
+      }
+
       setPendingSuspend(null);
     });
   }
 
-  const handleSuccessFeedback = React.useCallback((message: string) => {
-    setFeedback({ type: "success", text: message });
-  }, []);
+  function confirmGlobalStatus() {
+    if (!pendingGlobalAction) return;
+    const req = pendingGlobalAction;
+
+    startTransition(async () => {
+      const actionResult = await setUserStatusAction({
+        p_user_id: req.userId,
+        p_app_id: null,
+        p_status: req.targetStatus,
+      });
+
+      if (actionResult.ok) {
+        notifySuccess(actionResult.message);
+      } else {
+        notifyError("No se pudo actualizar el estado global", {
+          description: actionResult.error,
+        });
+      }
+
+      setPendingGlobalAction(null);
+    });
+  }
+
+  const getUnassignedApps = React.useCallback(
+    (user: CoreUserListItem) => {
+      const assignedIds = new Set(user.memberships.map((m) => m.app_id));
+      return availableApps.filter((app) => !assignedIds.has(app.id));
+    },
+    [availableApps]
+  );
 
   const columns = React.useMemo(
     () =>
       columnHelper.columns([
-        columnHelper.display({
-          id: "user",
-          header: "Usuario",
-          cell: ({ row }) => {
-            const user = row.original;
-            const initials = getUserInitials(
-              user.full_name,
-              user.email,
-              user.phone
-            );
-            const contact = [user.email?.trim(), user.phone?.trim()]
-              .filter(Boolean)
-              .join(" · ");
+        // Columna 1: Usuario
+        columnHelper.accessor(
+          (row) => row.full_name?.trim() || row.email?.trim() || "",
+          {
+            id: "user",
+            header: "Usuario",
+            cell: ({ row }) => {
+              const user = row.original;
+              const initials = getUserInitials(
+                user.full_name,
+                user.email,
+                user.phone
+              );
 
-            return (
-              <div className="flex min-w-56 items-center gap-3">
-                <div
-                  className={cn(
-                    "flex size-9 shrink-0 items-center justify-center rounded-full text-xs font-semibold",
-                    user.global_status === "banned"
-                      ? "bg-destructive/15 text-destructive"
-                      : user.is_superadmin
-                        ? "bg-primary/20 text-foreground ring-1 ring-primary/50"
-                        : "bg-muted text-foreground"
-                  )}
-                  aria-hidden="true"
-                >
-                  {initials}
-                </div>
-                <div className="min-w-0 space-y-0.5">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <InlineNameEditor
-                      userId={user.id}
-                      initialName={user.full_name}
-                      onSuccess={handleSuccessFeedback}
-                    />
-                    {user.is_superadmin ? (
-                      <Badge className="gap-1 bg-primary text-primary-foreground text-[10px]">
-                        <ShieldCheck className="size-2.5" aria-hidden="true" />
-                        Superadmin
-                      </Badge>
-                    ) : null}
-                    {user.global_status === "banned" ? (
-                      <Badge variant="destructive" className="gap-1 text-[10px]">
-                        <Ban className="size-2.5" aria-hidden="true" />
-                        Baneado
-                      </Badge>
-                    ) : null}
+              return (
+                <div className="flex min-w-60 items-center gap-3">
+                  <div
+                    aria-hidden="true"
+                    className={cn(
+                      "flex size-9 shrink-0 items-center justify-center rounded-full font-display text-xs font-bold",
+                      user.global_status === "banned"
+                        ? "bg-[color-mix(in_srgb,var(--aurora-error)_16%,transparent)] text-[#B83248] dark:text-[#FF8A9B]"
+                        : "bg-[color-mix(in_srgb,var(--aurora-primary)_14%,transparent)] text-primary"
+                    )}
+                  >
+                    {initials}
                   </div>
-                  <p className="truncate text-xs text-muted-foreground">
-                    {contact || "Sin correo ni teléfono"}
-                  </p>
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <InlineNameEditor
+                        userId={user.id}
+                        initialName={user.full_name}
+                        isEditing={editingUserId === user.id}
+                        onEditingChange={(open) =>
+                          setEditingUserId(open ? user.id : null)
+                        }
+                      />
+                      {user.is_superadmin ? (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-primary/30 bg-[color-mix(in_srgb,var(--aurora-primary)_12%,transparent)] px-2 py-0.5 text-[10px] font-semibold text-primary">
+                          <AppIcon name="shieldCheck" size="xs" />
+                          <span>Superadmin</span>
+                        </span>
+                      ) : null}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+                      <span className="truncate">
+                        {user.email?.trim() || "Sin correo"}
+                      </span>
+                      {user.phone?.trim() ? (
+                        <>
+                          <span aria-hidden="true" className="text-border">
+                            ·
+                          </span>
+                          <span className="font-mono text-[11px] tabular-nums">
+                            {user.phone.trim()}
+                          </span>
+                        </>
+                      ) : null}
+                    </div>
+                  </div>
                 </div>
-              </div>
-            );
-          },
-        }),
+              );
+            },
+          }
+        ),
+
+        // Columna 2: Membresías
         columnHelper.display({
           id: "memberships",
           header: "Membresías",
+          enableSorting: false,
           cell: ({ row }) => {
             const user = row.original;
-            const userName =
-              user.full_name?.trim() ||
-              user.email?.trim() ||
-              user.phone?.trim() ||
-              "este usuario";
+            const userName = getUserDisplayLabel(user);
             const isOwnAccount = user.id === currentAdminUserId;
-            const assignedIds = new Set(user.memberships.map((m) => m.app_id));
-            const unassignedApps = availableApps.filter(
-              (app) => !assignedIds.has(app.id)
-            );
+            const unassignedApps = getUnassignedApps(user);
 
             return (
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div className="flex min-w-52 flex-wrap items-center gap-1.5">
                 {user.memberships.map((membership) => (
                   <MembershipQuickPopover
                     key={membership.id || membership.app_id}
@@ -227,7 +330,6 @@ export function UsersTable({
                     userName={userName}
                     membership={membership}
                     isOwnAccount={isOwnAccount}
-                    onSuccess={handleSuccessFeedback}
                     onRequestSuspend={setPendingSuspend}
                   />
                 ))}
@@ -236,229 +338,459 @@ export function UsersTable({
                     Sin membresías
                   </span>
                 ) : null}
-                <AssignAppQuickPopover
-                  userId={user.id}
-                  userName={userName}
-                  unassignedApps={unassignedApps}
-                  isOwnAccount={isOwnAccount}
-                  onSuccess={handleSuccessFeedback}
-                  onRequestSuspend={setPendingSuspend}
-                />
+                {unassignedApps.length > 0 ? (
+                  <IconButton
+                    icon="plus"
+                    size="sm"
+                    variant="secondary"
+                    label={`Agregar membresía a ${userName}`}
+                    tooltip="Agregar membresía"
+                    className="size-7 rounded-full"
+                    onClick={() =>
+                      setAssignTarget({
+                        userId: user.id,
+                        userName,
+                        unassignedApps,
+                        isOwnAccount,
+                      })
+                    }
+                  />
+                ) : null}
               </div>
             );
           },
         }),
-        columnHelper.display({
+
+        // Columna 3: Localidad y actividad
+        columnHelper.accessor((row) => row.latest_last_seen_at ?? "", {
           id: "context",
           header: "Localidad y actividad",
           cell: ({ row }) => {
             const user = row.original;
             return (
-              <div className="min-w-36 space-y-0.5 text-xs">
-                <p className="font-medium text-foreground">
-                  {user.default_locality_name || "Sin localidad"}
+              <div className="min-w-40 space-y-1 text-xs">
+                <p className="flex items-center gap-1.5 font-medium text-foreground">
+                  <AppIcon
+                    name="mapPin"
+                    size="xs"
+                    className="text-muted-foreground"
+                  />
+                  <span className="truncate">
+                    {user.default_locality_name || "Sin localidad"}
+                  </span>
                 </p>
-                <p className="tabular-nums text-muted-foreground">
+                <p className="font-mono text-[11px] text-muted-foreground tabular-nums">
                   {formatCompactDateTimeAR(user.latest_last_seen_at)}
                 </p>
               </div>
             );
           },
         }),
+
+        // Columna 4: Estado
+        columnHelper.accessor(
+          (row) => resolveUserDisplayStatus(row, referenceNowMs).kind,
+          {
+            id: "status",
+            header: "Estado",
+            cell: ({ row }) => {
+              const displayStatus = resolveUserDisplayStatus(
+                row.original,
+                referenceNowMs
+              );
+              const badge = (
+                <StatusBadge
+                  tone={displayStatus.tone}
+                  label={displayStatus.label}
+                />
+              );
+
+              if (!displayStatus.tooltip) {
+                return badge;
+              }
+
+              return (
+                <AuroraTooltip content={displayStatus.tooltip} side="top">
+                  <span tabIndex={0} className="inline-flex outline-none">
+                    {badge}
+                  </span>
+                </AuroraTooltip>
+              );
+            },
+          }
+        ),
+
+        // Columna 5: Acciones
         columnHelper.display({
           id: "actions",
-          header: () => <span className="sr-only">Ficha</span>,
-          cell: ({ row }) => (
-            <div className="flex justify-end">
-              <Link href={buildDetailHref(row.original.id)}>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="xs"
-                  className="text-muted-foreground hover:text-foreground"
+          header: () => <span className="block text-right">Acciones</span>,
+          enableSorting: false,
+          cell: ({ row }) => {
+            const user = row.original;
+            const userName = getUserDisplayLabel(user);
+            const isOwnAccount = user.id === currentAdminUserId;
+            const unassignedApps = getUnassignedApps(user);
+            const detailHref = buildDetailHref(user.id);
+
+            return (
+              <div className="flex items-center justify-end gap-1">
+                <Link
+                  href={detailHref}
+                  className="inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-semibold text-primary transition-colors hover:bg-[color-mix(in_srgb,var(--aurora-primary)_10%,transparent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <span>Ver ficha</span>
-                  <ArrowUpRight className="size-3.5" aria-hidden="true" />
-                </Button>
-              </Link>
-            </div>
-          ),
+                </Link>
+
+                <IconButton
+                  icon="edit"
+                  size="sm"
+                  variant="ghost"
+                  label={`Editar nombre de ${userName}`}
+                  tooltip="Editar nombre"
+                  onClick={() => setEditingUserId(user.id)}
+                />
+
+                <AuroraDropdownMenu>
+                  <AuroraDropdownTrigger
+                    render={
+                      <IconButton
+                        icon="moreVertical"
+                        size="sm"
+                        variant="ghost"
+                        label={`Más acciones para ${userName}`}
+                        tooltip="Más acciones"
+                      />
+                    }
+                  />
+                  <AuroraDropdownContent align="end">
+                    <AuroraDropdownItem
+                      icon="externalLink"
+                      onClick={() => router.push(detailHref)}
+                    >
+                      Ver ficha completa
+                    </AuroraDropdownItem>
+
+                    {unassignedApps.length > 0 ? (
+                      <AuroraDropdownItem
+                        icon="plus"
+                        onClick={() =>
+                          setAssignTarget({
+                            userId: user.id,
+                            userName,
+                            unassignedApps,
+                            isOwnAccount,
+                          })
+                        }
+                      >
+                        Agregar membresía
+                      </AuroraDropdownItem>
+                    ) : null}
+
+                    <AuroraDropdownSeparator />
+
+                    {user.global_status === "active" ? (
+                      <AuroraDropdownItem
+                        icon="ban"
+                        variant="danger"
+                        disabled={isOwnAccount}
+                        onClick={() => {
+                          if (isOwnAccount) return;
+                          setPendingGlobalAction({
+                            userId: user.id,
+                            userName,
+                            targetStatus: "banned",
+                          });
+                        }}
+                      >
+                        Banear cuenta
+                      </AuroraDropdownItem>
+                    ) : (
+                      <AuroraDropdownItem
+                        icon="checkCircle"
+                        onClick={() =>
+                          setPendingGlobalAction({
+                            userId: user.id,
+                            userName,
+                            targetStatus: "active",
+                          })
+                        }
+                      >
+                        Reactivar cuenta
+                      </AuroraDropdownItem>
+                    )}
+                  </AuroraDropdownContent>
+                </AuroraDropdownMenu>
+              </div>
+            );
+          },
         }),
       ]),
     [
-      availableApps,
       buildDetailHref,
       currentAdminUserId,
-      handleSuccessFeedback,
+      editingUserId,
+      getUnassignedApps,
+      referenceNowMs,
+      router,
     ]
   );
 
-  const table = useTable({
-    features,
-    columns,
-    data: result.items,
-  });
+  const emptyTitle = hasActiveFilters
+    ? "No se encontraron usuarios con los filtros activos"
+    : activeAppId
+      ? "No hay usuarios con membresía en esta aplicación"
+      : "Todavía no hay usuarios registrados";
 
-  const startRow =
-    result.totalCount === 0 ? 0 : (result.page - 1) * result.pageSize + 1;
-  const endRow = Math.min(result.page * result.pageSize, result.totalCount);
+  const emptyDescription = hasActiveFilters
+    ? "Probá cambiar la búsqueda o quitar los filtros de estado, plan o multi-aplicación."
+    : activeAppId
+      ? "Cambiá el selector superior a Todas las aplicaciones para ver el listado completo."
+      : "Cuando se creen cuentas en las aplicaciones aparecerán en esta tabla.";
 
   return (
-    <div className="space-y-3">
-      {feedback ? (
-        <Alert variant={feedback.type === "error" ? "destructive" : "default"}>
-          {feedback.type === "error" ? (
-            <AlertCircle className="size-4" />
-          ) : (
-            <CheckCircle2 className="size-4 text-secondary" />
-          )}
-          <AlertDescription>{feedback.text}</AlertDescription>
-        </Alert>
-      ) : null}
+    <div className="space-y-4">
+      <DataTable
+        data={result.items}
+        columns={columns}
+        getRowId={(row) => row.id}
+        caption="Listado de usuarios de core.profiles"
+        emptyIcon="users"
+        emptyTitle={emptyTitle}
+        emptyDescription={emptyDescription}
+        emptyAction={
+          hasActiveFilters ? (
+            <AuroraButton
+              variant="secondary"
+              size="sm"
+              leftIcon="close"
+              onClick={onClearAllFilters}
+            >
+              Limpiar filtros
+            </AuroraButton>
+          ) : undefined
+        }
+        renderMobileCard={(user) => {
+          const userName = getUserDisplayLabel(user);
+          const isOwnAccount = user.id === currentAdminUserId;
+          const unassignedApps = getUnassignedApps(user);
+          const displayStatus = resolveUserDisplayStatus(user, referenceNowMs);
+          const initials = getUserInitials(
+            user.full_name,
+            user.email,
+            user.phone
+          );
+          const detailHref = buildDetailHref(user.id);
 
-      <div className="rounded-xl border border-border bg-card">
-        <Table>
-          <TableHeader>
-            {table.getHeaderGroups().map((headerGroup) => (
-              <TableRow key={headerGroup.id}>
-                {headerGroup.headers.map((header) => (
-                  <TableHead key={header.id}>
-                    {header.isPlaceholder ? null : (
-                      <table.FlexRender header={header} />
+          return (
+            <div className="space-y-3 rounded-xl border border-border bg-card p-4 shadow-[var(--aurora-shadow-xs)]">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <div
+                    aria-hidden="true"
+                    className={cn(
+                      "flex size-9 shrink-0 items-center justify-center rounded-full font-display text-xs font-bold",
+                      user.global_status === "banned"
+                        ? "bg-[color-mix(in_srgb,var(--aurora-error)_16%,transparent)] text-[#B83248] dark:text-[#FF8A9B]"
+                        : "bg-[color-mix(in_srgb,var(--aurora-primary)_14%,transparent)] text-primary"
                     )}
-                  </TableHead>
-                ))}
-              </TableRow>
-            ))}
-          </TableHeader>
-          <TableBody>
-            {table.getRowModel().rows.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={columns.length} className="h-36 text-center">
-                  <div className="flex flex-col items-center justify-center gap-2 py-4">
-                    <p className="text-sm font-medium text-foreground">
-                      {hasActiveFilters
-                        ? "No se encontraron usuarios con los filtros activos"
-                        : activeAppId
-                          ? "No hay usuarios con membresía en esta aplicación"
-                          : "Todavía no hay usuarios registrados"}
+                  >
+                    {initials}
+                  </div>
+                  <div className="min-w-0">
+                    <InlineNameEditor
+                      userId={user.id}
+                      initialName={user.full_name}
+                      isEditing={editingUserId === user.id}
+                      onEditingChange={(open) =>
+                        setEditingUserId(open ? user.id : null)
+                      }
+                    />
+                    <p className="truncate text-xs text-muted-foreground">
+                      {user.email?.trim() || "Sin correo"}
                     </p>
-                    <p className="text-xs text-muted-foreground">
-                      {hasActiveFilters
-                        ? "Probá cambiar la búsqueda o quitar los filtros de estado, plan o multi-aplicación."
-                        : activeAppId
-                          ? "Cambiá el selector superior a Todas las aplicaciones para ver el listado completo."
-                          : "Cuando se creen cuentas en las aplicaciones aparecerán en esta tabla."}
-                    </p>
-                    {hasActiveFilters ? (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="xs"
-                        onClick={onClearAllFilters}
-                      >
-                        <RotateCcw className="size-3" aria-hidden="true" />
-                        <span>Limpiar filtros</span>
-                      </Button>
+                    {user.phone?.trim() ? (
+                      <p className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                        {user.phone.trim()}
+                      </p>
                     ) : null}
                   </div>
-                </TableCell>
-              </TableRow>
-            ) : (
-              table.getRowModel().rows.map((row) => (
-                <TableRow key={row.id}>
-                  {row.getAllCells().map((cell) => (
-                    <TableCell key={cell.id}>
-                      <table.FlexRender cell={cell} />
-                    </TableCell>
-                  ))}
-                </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
+                </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-2.5 text-xs text-muted-foreground">
-          <span className="tabular-nums">
-            Mostrando {formatIntegerAR(startRow)} a {formatIntegerAR(endRow)} de{" "}
-            {formatIntegerAR(result.totalCount)} perfiles
-          </span>
+                <StatusBadge
+                  tone={displayStatus.tone}
+                  label={displayStatus.label}
+                />
+              </div>
 
-          <div className="flex items-center gap-2">
-            <span className="tabular-nums">
-              Página {result.page} de {result.totalPages}
-            </span>
-            <Button
-              type="button"
-              variant="outline"
-              size="xs"
-              disabled={result.page <= 1}
-              onClick={() => goToPage(result.page - 1)}
-            >
-              <ChevronLeft className="size-3.5" aria-hidden="true" />
-              <span>Anterior</span>
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="xs"
-              disabled={result.page >= result.totalPages}
-              onClick={() => goToPage(result.page + 1)}
-            >
-              <span>Siguiente</span>
-              <ChevronRight className="size-3.5" aria-hidden="true" />
-            </Button>
-          </div>
-        </div>
-      </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {user.memberships.map((membership) => (
+                  <MembershipQuickPopover
+                    key={membership.id || membership.app_id}
+                    userId={user.id}
+                    userName={userName}
+                    membership={membership}
+                    isOwnAccount={isOwnAccount}
+                    onRequestSuspend={setPendingSuspend}
+                  />
+                ))}
+                {user.memberships.length === 0 ? (
+                  <span className="text-xs text-muted-foreground">
+                    Sin membresías
+                  </span>
+                ) : null}
+                {unassignedApps.length > 0 ? (
+                  <IconButton
+                    icon="plus"
+                    size="sm"
+                    variant="secondary"
+                    label={`Agregar membresía a ${userName}`}
+                    tooltip="Agregar membresía"
+                    className="size-7 rounded-full"
+                    onClick={() =>
+                      setAssignTarget({
+                        userId: user.id,
+                        userName,
+                        unassignedApps,
+                        isOwnAccount,
+                      })
+                    }
+                  />
+                ) : null}
+              </div>
 
-      {/* Confirmación destructiva para suspensión rápida */}
-      <AlertDialog
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/80 pt-2.5 text-xs">
+                <div className="space-y-0.5 text-muted-foreground">
+                  <p className="font-medium text-foreground">
+                    {user.default_locality_name || "Sin localidad"}
+                  </p>
+                  <p className="font-mono text-[11px] tabular-nums">
+                    {formatCompactDateTimeAR(user.latest_last_seen_at)}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <Link
+                    href={detailHref}
+                    className="inline-flex h-8 items-center rounded-lg border border-border bg-secondary px-3 text-xs font-semibold text-foreground"
+                  >
+                    Ver ficha
+                  </Link>
+                  {user.global_status === "active" ? (
+                    <IconButton
+                      icon="ban"
+                      size="sm"
+                      variant="danger"
+                      disabled={isOwnAccount}
+                      label={`Banear cuenta de ${userName}`}
+                      onClick={() => {
+                        if (isOwnAccount) return;
+                        setPendingGlobalAction({
+                          userId: user.id,
+                          userName,
+                          targetStatus: "banned",
+                        });
+                      }}
+                    />
+                  ) : (
+                    <IconButton
+                      icon="checkCircle"
+                      size="sm"
+                      variant="secondary"
+                      label={`Reactivar cuenta de ${userName}`}
+                      onClick={() =>
+                        setPendingGlobalAction({
+                          userId: user.id,
+                          userName,
+                          targetStatus: "active",
+                        })
+                      }
+                    />
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        }}
+      />
+
+      {result.totalCount > 0 ? (
+        <Pagination
+          page={result.page}
+          totalPages={result.totalPages}
+          totalItems={result.totalCount}
+          itemLabel={result.totalCount === 1 ? "perfil" : "perfiles"}
+          onPageChange={goToPage}
+        />
+      ) : null}
+
+      {/* Modal para agregar membresía en otra app */}
+      <AssignMembershipModal
+        open={Boolean(assignTarget)}
+        onOpenChange={(open) => {
+          if (!open) setAssignTarget(null);
+        }}
+        userId={assignTarget?.userId ?? ""}
+        userName={assignTarget?.userName ?? ""}
+        unassignedApps={assignTarget?.unassignedApps ?? []}
+        isOwnAccount={assignTarget?.isOwnAccount ?? false}
+        onRequestSuspend={setPendingSuspend}
+      />
+
+      {/* Confirmación destructiva para suspensión de membresía */}
+      <ConfirmationDialog
         open={Boolean(pendingSuspend)}
-        onOpenChange={(isOpen) => {
-          if (!isOpen && !isMutating) {
+        onOpenChange={(open) => {
+          if (!open && !isMutating) {
             setPendingSuspend(null);
           }
         }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              ¿Suspender el acceso de &ldquo;{pendingSuspend?.userName}&rdquo; en{" "}
-              {pendingSuspend?.appName}?
-            </AlertDialogTitle>
-            <AlertDialogDescription className="space-y-2">
-              <span className="block">
-                El usuario quedará suspendido en {pendingSuspend?.appName} hasta
-                que vuelvas a activar su membresía.
-              </span>
-              {pendingSuspend?.appId && isTaxiyaApp(pendingSuspend.appId) ? (
-                <span className="block font-medium text-foreground">
-                  En versiones anteriores de TaxiYa la suspensión también
-                  desactiva taxiya.profiles.
-                </span>
-              ) : null}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={isMutating}>Cancelar</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              disabled={isMutating}
-              onClick={confirmSuspend}
-            >
-              {isMutating ? (
-                <>
-                  <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                  Suspendiendo
-                </>
-              ) : (
-                "Suspender acceso"
-              )}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title={`¿Suspender el acceso de "${pendingSuspend?.userName ?? ""}" en ${pendingSuspend?.appName ?? ""}?`}
+        description={
+          pendingSuspend?.appId && isTaxiyaApp(pendingSuspend.appId)
+            ? `El usuario quedará suspendido en ${pendingSuspend.appName} hasta que reactives su membresía. En versiones anteriores de TaxiYa la suspensión también desactiva taxiya.profiles.`
+            : `El usuario quedará suspendido en ${pendingSuspend?.appName ?? ""} hasta que reactives su membresía.`
+        }
+        confirmLabel="Suspender acceso"
+        cancelLabel="Cancelar"
+        variant="danger"
+        icon="ban"
+        loading={isMutating}
+        onConfirm={confirmSuspend}
+      />
+
+      {/* Confirmación para baneo o reactivación global */}
+      <ConfirmationDialog
+        open={Boolean(pendingGlobalAction)}
+        onOpenChange={(open) => {
+          if (!open && !isMutating) {
+            setPendingGlobalAction(null);
+          }
+        }}
+        title={
+          pendingGlobalAction?.targetStatus === "banned"
+            ? `¿Banear globalmente a "${pendingGlobalAction.userName}"?`
+            : `¿Reactivar la cuenta de "${pendingGlobalAction?.userName ?? ""}"?`
+        }
+        description={
+          pendingGlobalAction?.targetStatus === "banned"
+            ? "La cuenta quedará bloqueada en todas las aplicaciones conectadas hasta que la reactives desde este panel."
+            : "La cuenta volverá a estado global activo y conservará el estado individual de cada membresía."
+        }
+        confirmLabel={
+          pendingGlobalAction?.targetStatus === "banned"
+            ? "Banear cuenta"
+            : "Reactivar cuenta"
+        }
+        cancelLabel="Cancelar"
+        variant={
+          pendingGlobalAction?.targetStatus === "banned" ? "danger" : "primary"
+        }
+        icon={
+          pendingGlobalAction?.targetStatus === "banned" ? "ban" : "checkCircle"
+        }
+        loading={isMutating}
+        onConfirm={confirmGlobalStatus}
+      />
     </div>
   );
 }

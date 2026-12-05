@@ -1,13 +1,9 @@
 import { Suspense } from "react";
-import { AlertCircle, Ban, Layers, Users } from "lucide-react";
+import { AppIcon } from "@/components/aurora/app-icon";
+import { ErrorState } from "@/components/aurora/error-state";
+import { LoadingState } from "@/components/aurora/loading-state";
 import { RefreshButton } from "@/components/core/refresh-button";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { UsersMetricsStrip } from "@/components/users/users-metrics-strip";
 import { UsersWorkspace } from "@/components/users/users-workspace";
 import { requireSuperadmin } from "@/lib/auth/require-superadmin";
 import {
@@ -17,7 +13,6 @@ import {
   parseUserMembershipStatusFilter,
   parseUserTierFilter,
 } from "@/modules/core/constants";
-import { formatIntegerAR } from "@/modules/core/formatters";
 import { getAppSelectorOptions } from "@/modules/core/queries";
 import { getUsersList } from "@/modules/core/users-queries";
 
@@ -31,6 +26,33 @@ interface UsuariosPageProps {
     cross?: string;
     page?: string;
   }>;
+}
+
+function UsuariosFallback() {
+  return (
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-2">
+          <div className="h-8 w-36 rounded-lg bg-secondary motion-safe:animate-pulse" />
+          <div className="h-4 w-64 rounded-md bg-secondary/80 motion-safe:animate-pulse" />
+        </div>
+        <div className="h-9 w-28 rounded-[10px] bg-secondary motion-safe:animate-pulse" />
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        {Array.from({ length: 3 }).map((_, index) => (
+          <div
+            key={index}
+            className="h-32 rounded-xl border border-border bg-card motion-safe:animate-pulse"
+          />
+        ))}
+      </div>
+
+      <div className="h-32 rounded-2xl border border-border bg-card motion-safe:animate-pulse" />
+
+      <LoadingState variant="table" rows={6} label="Cargando listado de usuarios" />
+    </div>
+  );
 }
 
 async function UsuariosContent({
@@ -48,6 +70,7 @@ async function UsuariosContent({
   const validAppIds = apps.map((app) => app.id);
   const appId = parseAppFilter(params.app, validAppIds);
   const selectedApp = appId ? apps.find((app) => app.id === appId) : null;
+  const scopeName = selectedApp ? selectedApp.name : "Todas las aplicaciones";
 
   const filters = {
     appId,
@@ -67,95 +90,48 @@ async function UsuariosContent({
     filters.cross;
 
   const listRes = await getUsersList(session, filters);
+  const referenceNowMs = Date.parse(session.verifiedAt);
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Usuarios</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Perfiles en <code className="font-mono">core.profiles</code>
-            {selectedApp
-              ? ` con membresía en ${selectedApp.name}.`
-              : " de todas las aplicaciones."}
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-6">
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0 space-y-1.5">
+          <h1 className="font-display text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
+            Usuarios
+          </h1>
+          <p className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
+            <AppIcon
+              name={selectedApp ? "app" : "layers"}
+              size="xs"
+              className="text-primary"
+            />
+            <span className="font-medium text-foreground">{scopeName}</span>
+            <span aria-hidden="true" className="text-border">
+              ·
+            </span>
+            <span>
+              Perfiles y membresías de{" "}
+              <code className="font-mono text-xs text-foreground">core</code>
+            </span>
           </p>
         </div>
 
         <RefreshButton label="Actualizar" />
-      </div>
+      </header>
 
       {!listRes.ok ? (
-        <Alert variant="destructive">
-          <AlertCircle className="size-4" />
-          <AlertTitle>No se pudo cargar el listado de usuarios</AlertTitle>
-          <AlertDescription>{listRes.error}</AlertDescription>
-        </Alert>
+        <ErrorState
+          title="No se pudo cargar el listado de usuarios"
+          description={listRes.error}
+          action={<RefreshButton label="Reintentar" />}
+        />
       ) : (
         <>
-          <section
-            aria-label="Resumen de usuarios"
-            className="grid gap-3 sm:grid-cols-3"
-          >
-            <Card className="gap-1.5 py-4">
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 px-4 pb-0.5">
-                <CardTitle className="text-xs font-medium text-muted-foreground">
-                  Perfiles encontrados
-                </CardTitle>
-                <Users
-                  className="size-4 text-muted-foreground/80"
-                  aria-hidden="true"
-                />
-              </CardHeader>
-              <CardContent className="px-4">
-                <p className="text-2xl font-semibold tabular-nums">
-                  {formatIntegerAR(listRes.data.totalCount)}
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Con los filtros activos
-                </p>
-              </CardContent>
-            </Card>
-
-            <Card className="gap-1.5 py-4">
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 px-4 pb-0.5">
-                <CardTitle className="text-xs font-medium text-muted-foreground">
-                  Cuentas con baneo global
-                </CardTitle>
-                <Ban
-                  className="size-4 text-muted-foreground/80"
-                  aria-hidden="true"
-                />
-              </CardHeader>
-              <CardContent className="px-4">
-                <p className="text-2xl font-semibold tabular-nums">
-                  {formatIntegerAR(listRes.data.bannedCount)}
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Estado global baneado en el resultado
-                </p>
-              </CardContent>
-            </Card>
-
-            <Card className="gap-1.5 py-4">
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 px-4 pb-0.5">
-                <CardTitle className="text-xs font-medium text-muted-foreground">
-                  En más de una aplicación
-                </CardTitle>
-                <Layers
-                  className="size-4 text-muted-foreground/80"
-                  aria-hidden="true"
-                />
-              </CardHeader>
-              <CardContent className="px-4">
-                <p className="text-2xl font-semibold tabular-nums">
-                  {formatIntegerAR(listRes.data.crossAppCount)}
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Cuentas con 2 o más membresías
-                </p>
-              </CardContent>
-            </Card>
-          </section>
+          <UsersMetricsStrip
+            totalCount={listRes.data.totalCount}
+            bannedCount={listRes.data.bannedCount}
+            crossAppCount={listRes.data.crossAppCount}
+          />
 
           <UsersWorkspace
             result={listRes.data}
@@ -163,6 +139,7 @@ async function UsuariosContent({
             availableApps={apps}
             currentAdminUserId={session.userId}
             hasActiveFilters={hasActiveFilters}
+            referenceNowMs={referenceNowMs}
           />
         </>
       )}
@@ -172,22 +149,7 @@ async function UsuariosContent({
 
 export default function UsuariosPage({ searchParams }: UsuariosPageProps) {
   return (
-    <Suspense
-      fallback={
-        <div className="mx-auto w-full max-w-6xl space-y-4">
-          <div className="h-8 w-44 animate-pulse rounded-md bg-muted" />
-          <div className="grid gap-3 sm:grid-cols-3">
-            {Array.from({ length: 3 }).map((_, index) => (
-              <div
-                key={index}
-                className="h-24 animate-pulse rounded-xl border border-border bg-card"
-              />
-            ))}
-          </div>
-          <div className="h-72 animate-pulse rounded-xl border border-border bg-card" />
-        </div>
-      }
-    >
+    <Suspense fallback={<UsuariosFallback />}>
       <UsuariosContent searchParams={searchParams} />
     </Suspense>
   );
