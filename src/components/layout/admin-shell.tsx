@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
+  AlertCircle,
   AlertTriangle,
   AppWindow,
   LayoutDashboard,
@@ -18,6 +19,7 @@ import { cn } from "cn";
 import { signOutAction } from "@/app/login/actions";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { AppScopeSelector } from "@/components/layout/app-scope-selector";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import {
@@ -31,6 +33,7 @@ import {
   SIDEBAR_NAV_ITEMS,
   type SidebarNavItem,
 } from "@/modules/core/constants";
+import type { AppSelectorOption } from "@/modules/core/types";
 
 const NAV_ICONS: Record<
   SidebarNavItem["iconName"],
@@ -61,7 +64,10 @@ function SidebarNavList({ onNavigate }: SidebarNavListProps) {
   }
 
   return (
-    <nav aria-label="Navegación principal" className="flex flex-1 flex-col gap-1 p-3">
+    <nav
+      aria-label="Navegación principal"
+      className="flex flex-1 flex-col gap-1 p-3"
+    >
       {SIDEBAR_NAV_ITEMS.map((item) => {
         const Icon = NAV_ICONS[item.iconName];
         const isActive =
@@ -99,10 +105,17 @@ function SidebarNavList({ onNavigate }: SidebarNavListProps) {
 
 interface AdminShellProps {
   userEmail: string | null;
+  apps: AppSelectorOption[];
+  appsLoadError: string | null;
   children: React.ReactNode;
 }
 
-export function AdminShell({ userEmail, children }: AdminShellProps) {
+export function AdminShell({
+  userEmail,
+  apps,
+  appsLoadError,
+  children,
+}: AdminShellProps) {
   const [mobileOpen, setMobileOpen] = React.useState(false);
 
   return (
@@ -123,15 +136,24 @@ export function AdminShell({ userEmail, children }: AdminShellProps) {
           </div>
         </div>
 
-        <React.Suspense fallback={<div className="p-3 text-xs text-muted-foreground">Cargando menú...</div>}>
+        <React.Suspense
+          fallback={
+            <div className="p-3 text-xs text-muted-foreground">
+              Cargando menú...
+            </div>
+          }
+        >
           <SidebarNavList />
         </React.Suspense>
 
-        <div className="border-t border-sidebar-border p-3">
-          <div className="rounded-lg bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
-            <p className="font-medium text-foreground">Fase 0 activa</p>
-            <p className="mt-0.5">Base modular y sesión verificada</p>
-          </div>
+        <div className="border-t border-sidebar-border p-3 text-xs text-muted-foreground">
+          <p className="font-medium text-foreground">Esquema core</p>
+          <p className="mt-0.5 tabular-nums">
+            {apps.length}{" "}
+            {apps.length === 1
+              ? "aplicación registrada"
+              : "aplicaciones registradas"}
+          </p>
         </div>
       </aside>
 
@@ -169,8 +191,10 @@ export function AdminShell({ userEmail, children }: AdminShellProps) {
               </SheetContent>
             </Sheet>
 
-            <React.Suspense fallback={<div className="h-8 w-36 rounded-lg bg-muted" />}>
-              <AppScopeSelector />
+            <React.Suspense
+              fallback={<div className="h-8 w-48 rounded-lg bg-muted" />}
+            >
+              <AppScopeSelector apps={apps} />
             </React.Suspense>
           </div>
 
@@ -194,7 +218,18 @@ export function AdminShell({ userEmail, children }: AdminShellProps) {
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6">{children}</main>
+        <main className="flex-1 p-4 sm:p-6">
+          {appsLoadError ? (
+            <div className="mx-auto mb-4 w-full max-w-6xl">
+              <Alert variant="destructive">
+                <AlertCircle className="size-4" />
+                <AlertTitle>No se pudo cargar el selector de aplicaciones</AlertTitle>
+                <AlertDescription>{appsLoadError}</AlertDescription>
+              </Alert>
+            </div>
+          ) : null}
+          {children}
+        </main>
       </div>
     </div>
   );

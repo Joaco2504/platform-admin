@@ -1,4 +1,8 @@
-import type { AppScope } from "@/modules/core/types";
+import type {
+  AppStatus,
+  DashboardDaysRange,
+  SyncErrorSchemaFilter,
+} from "@/modules/core/types";
 
 export interface SidebarNavItem {
   href: string;
@@ -10,7 +14,6 @@ export interface SidebarNavItem {
     | "megaphone"
     | "map-pin"
     | "alert-triangle";
-  phaseLabel: string;
 }
 
 export const SIDEBAR_NAV_ITEMS: SidebarNavItem[] = [
@@ -18,53 +21,97 @@ export const SIDEBAR_NAV_ITEMS: SidebarNavItem[] = [
     href: "/",
     label: "Resumen",
     iconName: "layout-dashboard",
-    phaseLabel: "Fase 0",
   },
   {
     href: "/aplicaciones",
     label: "Aplicaciones",
     iconName: "app-window",
-    phaseLabel: "Fase 1",
   },
   {
     href: "/usuarios",
     label: "Usuarios",
     iconName: "users",
-    phaseLabel: "Fase 2",
   },
   {
     href: "/publicidad",
     label: "Publicidad",
     iconName: "megaphone",
-    phaseLabel: "Fase 3",
   },
   {
     href: "/localidades",
     label: "Localidades",
     iconName: "map-pin",
-    phaseLabel: "Fase 1",
   },
   {
     href: "/errores-sincronizacion",
     label: "Errores de sincronización",
     iconName: "alert-triangle",
-    phaseLabel: "Fase 1",
   },
 ];
 
-export const APP_SCOPE_OPTIONS: { value: AppScope; label: string }[] = [
-  { value: "all", label: "Todas" },
-  { value: "taxiya", label: "TaxiYa" },
-  { value: "karrito", label: "Karrito" },
+export const DASHBOARD_DAYS_OPTIONS: {
+  value: DashboardDaysRange;
+  label: string;
+}[] = [
+  { value: 7, label: "7 días" },
+  { value: 14, label: "14 días" },
+  { value: 30, label: "30 días" },
 ];
 
-export const INITIAL_LOCALITIES = [
-  { slug: "andalgala", name: "Andalgalá", province: "Catamarca" },
-  { slug: "belen", name: "Belén", province: "Catamarca" },
-] as const;
+export const APP_STATUS_LABELS: Record<AppStatus, string> = {
+  active: "Activa",
+  maintenance: "Mantenimiento",
+  disabled: "Deshabilitada",
+};
 
-export function parseAppScope(value: string | null | undefined): AppScope {
-  if (value === "taxiya" || value === "karrito") {
+export const PLAN_TIER_LABELS: Record<string, string> = {
+  free: "Gratuito (free)",
+  no_ads: "Sin anuncios (no_ads)",
+  premium: "Premium (premium)",
+};
+
+export const SYNC_ERROR_SCHEMA_OPTIONS: {
+  value: SyncErrorSchemaFilter;
+  label: string;
+}[] = [
+  { value: "all", label: "Todos" },
+  { value: "auth", label: "auth" },
+  { value: "karrito", label: "karrito" },
+  { value: "taxiya", label: "taxiya" },
+  { value: "core", label: "core" },
+];
+
+export function parseDashboardDays(
+  value: string | null | undefined
+): DashboardDaysRange {
+  if (value === "7") return 7;
+  if (value === "14") return 14;
+  return 30;
+}
+
+export function parseAppFilter(
+  value: string | null | undefined,
+  validIds?: string[]
+): string | null {
+  const trimmed = value?.trim();
+  if (!trimmed || trimmed === "all") {
+    return null;
+  }
+  if (validIds && validIds.length > 0 && !validIds.includes(trimmed)) {
+    return null;
+  }
+  return trimmed;
+}
+
+export function parseSyncErrorSchemaFilter(
+  value: string | null | undefined
+): SyncErrorSchemaFilter {
+  if (
+    value === "auth" ||
+    value === "karrito" ||
+    value === "taxiya" ||
+    value === "core"
+  ) {
     return value;
   }
   return "all";

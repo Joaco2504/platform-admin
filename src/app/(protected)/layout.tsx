@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { AdminShell } from "@/components/layout/admin-shell";
 import { requireSuperadmin } from "@/lib/auth/require-superadmin";
+import { getAppSelectorOptions } from "@/modules/core/queries";
 
 function ProtectedLayoutFallback() {
   return (
@@ -9,7 +10,7 @@ function ProtectedLayoutFallback() {
       <div className="flex flex-1 flex-col">
         <div className="h-14 border-b border-border bg-card" />
         <div className="p-6">
-          <div className="h-32 w-full max-w-3xl animate-pulse rounded-xl border border-border bg-card" />
+          <div className="h-32 w-full max-w-5xl animate-pulse rounded-xl border border-border bg-card" />
         </div>
       </div>
     </div>
@@ -18,8 +19,17 @@ function ProtectedLayoutFallback() {
 
 async function ProtectedGuard({ children }: { children: React.ReactNode }) {
   const session = await requireSuperadmin();
+  const appsResult = await getAppSelectorOptions(session);
 
-  return <AdminShell userEmail={session.email}>{children}</AdminShell>;
+  return (
+    <AdminShell
+      userEmail={session.email}
+      apps={appsResult.ok ? appsResult.data : []}
+      appsLoadError={appsResult.ok ? null : appsResult.error}
+    >
+      {children}
+    </AdminShell>
+  );
 }
 
 export default function ProtectedLayout({

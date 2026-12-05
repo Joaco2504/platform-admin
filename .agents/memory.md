@@ -7,17 +7,24 @@ Panel web maestro para administrar usuarios, publicidad multi-aplicación, métr
 
 ## Repositorio y despliegue
 - Repositorio GitHub: `https://github.com/Joaco2504/platform-admin` (rama principal: `main`).
-- Stack: Next.js 16.5.0 (App Router, Turbopack, TypeScript), Tailwind CSS v4, shadcn/ui (`base-nova`), Supabase (proyecto único con esquemas separados) y despliegue en Vercel.
+- Configuración Git local: `http.sslBackend = openssl` (resuelve error `schannel: SEC_E_UNTRUSTED_ROOT` en Windows).
+- Stack: Next.js 16.5.0 (App Router, Turbopack, TypeScript, Cache Components), Tailwind CSS v4, shadcn/ui (`base-nova`), Supabase (proyecto único `jblsngzlpstojzwsdchb` con esquemas separados) y despliegue en Vercel.
 
 ## Arquitectura de base de datos (Supabase)
-- Esquemas expuestos: `core`, `taxiya`, `karrito`, `public`.
+- Esquemas expuestos en Data API: `public`, `storage`, `graphql_public`, `core`, `taxiya`, `karrito`.
 - Bucket público de banners globales: `core_public`.
 - Aplicaciones registradas en `core.apps`: `taxiya_pasajeros`, `taxiya_conductores`, `karrito`.
-- Localidades iniciales en `core.localities`: `andalgala`, `belen` (Catamarca, Argentina).
+  - Columnas confirmadas: `id`, `name`, `package_name`, `schema_name`, `status` (`active` | `maintenance` | `disabled`), `min_version`, `maintenance_message`, `config`, `created_at`, `updated_at`.
+- Localidades iniciales en `core.localities`: `andalgala`, `belen` (Catamarca, `AR`).
+  - Columnas confirmadas: `id`, `name`, `province`, `country`, `is_active`, `created_at`.
 - Tablas existentes en `core`:
   - `apps`, `localities`, `profiles`, `app_memberships`, `user_activity_daily`, `ad_packages`, `advertisers`, `ad_campaigns`, `ad_campaign_targets`, `ad_metrics_daily`, `device_tokens`, `sync_errors`.
 - Funciones RPC existentes en `core`:
   - `is_superadmin`, `record_activity`, `get_active_banner`, `track_ad_event`, `get_dashboard_metrics`, `get_activity_series`, `get_app_breakdown`, `get_ads_report`, `admin_set_user_status`, `admin_set_subscription`.
+- Formas confirmadas de los RPC de Fase 1:
+  - `get_dashboard_metrics(p_app_id)`: objeto JSON `{ date_ar, app_filter, active_last_1h, dau, wau, mau, stickiness_pct, retention_7d_pct, cross_app_users, ads_30d: { impressions, clicks, ctr_pct, active_revenue_usd, expiring_in_5_days } }`.
+  - `get_activity_series(p_days, p_app_id)`: arreglo de `{ activity_date, active_users, total_sessions }`.
+  - `get_app_breakdown(p_days, p_app_id)`: `{ by_version: [{ app_version, users }], by_locality: [{ locality_id, users }], by_tier: [{ subscription_tier, users }] }`.
 
 ## Reglas de negocio y equivalencias
 - Equivalencias de planes:
@@ -28,6 +35,7 @@ Panel web maestro para administrar usuarios, publicidad multi-aplicación, métr
   - Sin cálculo de tarifas.
   - Sin cobro de viajes dentro de la app.
   - Sin comisiones por viaje.
+- Localidades en `core.localities`: solo baja lógica (`is_active = false`), nunca borrado físico para preservar referencias históricas en `core.profiles` y `core.user_activity_daily`.
 
 ## Paleta visual base
 - Modo claro:
@@ -64,28 +72,36 @@ Panel web maestro para administrar usuarios, publicidad multi-aplicación, métr
   - Ruta local: `.agents/skills/supabase-postgres-best-practices`
 
 ## Dependencias instaladas (costo cero / código abierto)
-- Runtime: `next@16.5.0`, `react@19.3.1`, `react-dom@19.3.1`, `@supabase/supabase-js`, `@supabase/ssr`, `recharts`, `@tanstack/react-table`, `zod`, `react-hook-form`, `@hookform/resolvers`, `lucide-react`, `browser-image-compression`, `next-themes`, `geist`, `server-only`, `@base-ui/react`, `class-variance-authority`, `cn`.
-- UI (`shadcn/ui`, estilo `base-nova`): `alert`, `badge`, `button`, `card`, `dropdown-menu`, `input`, `label`, `select`, `separator`, `sheet`.
+- Runtime: `next@16.5.0`, `react@19.3.1`, `react-dom@19.3.1`, `@supabase/supabase-js`, `@supabase/ssr`, `recharts`, `@tanstack/react-table` (v9 `useTable` + `tableFeatures`), `zod`, `react-hook-form`, `@hookform/resolvers`, `lucide-react`, `browser-image-compression`, `next-themes`, `geist`, `server-only`, `@base-ui/react`, `class-variance-authority`, `cn`.
+- UI (`shadcn/ui`, estilo `base-nova`): `alert`, `alert-dialog`, `badge`, `button`, `card`, `dialog`, `dropdown-menu`, `input`, `label`, `select`, `separator`, `sheet`, `table`, `textarea`.
 
-## Estructura creada en Fase 0 (2026-12-05)
+## Estructura y decisiones implementadas
+
+### Fase 0 (completada el 2026-12-05)
 - `.agents/`: `soul.md`, `memory.md`, `guia-redaccion-interfaz-anti-ia.md` (sección 0 completa), `skills/`.
-- Raíz: `.env.example`, `.gitignore` (ignora `.env*` excepto `.env.example`), `components.json`, `eslint.config.mjs`, `next.config.ts`, `tsconfig.json`, `skills-lock.json`.
-- `src/lib/supabase/`: `env.ts`, `client.ts`, `server.ts` (helpers por esquema `core`, `taxiya`, `karrito`, `public`), `admin.ts` (marcado `server-only`, exige sesión validada por `requireSuperadmin()`).
-- `src/lib/auth/require-superadmin.ts`: valida usuario con `supabase.auth.getUser()` y comprueba `is_superadmin = true` en `core.profiles` (redirige a `/login` en páginas o lanza `SuperadminAuthError` en Server Actions y Route Handlers).
-- `src/proxy.ts`: refresco de sesión `@supabase/ssr` en Next.js 16.
-- `src/modules/core/`: `types.ts`, `constants.ts`, `queries.ts`.
-- `src/modules/taxiya/`: `constants.ts`.
-- `src/modules/karrito/`: `constants.ts`.
-- `src/components/`: `theme-provider.tsx`, `theme-toggle.tsx`, `auth/login-form.tsx`, `layout/admin-shell.tsx`, `layout/app-scope-selector.tsx`, `core/refresh-button.tsx`, `core/phase-placeholder.tsx`, `ui/*`.
-- `src/app/`:
-  - `layout.tsx`, `globals.css` (paleta clara/oscura).
-  - `login/page.tsx`, `login/actions.ts`.
-  - `(protected)/layout.tsx`, `(protected)/page.tsx` (confirma sesión superadmin y consulta `core.apps`).
-  - Rutas protegidas base: `/aplicaciones`, `/usuarios`, `/publicidad`, `/localidades`, `/errores-sincronizacion`.
+- Seguridad base: `src/lib/supabase/{env,client,server,admin}.ts`, `src/lib/auth/require-superadmin.ts`, `src/proxy.ts`, `/login` y layout protegido `(protected)/layout.tsx`.
+- `.env.example` y `.gitignore` protegiendo `.env.local` y `.env*.local`.
+
+### Fase 1 (completada el 2026-12-05)
+- **Selector dinámico de aplicaciones:** `src/app/(protected)/layout.tsx` carga `core.apps` ordenadas por nombre vía `getAppSelectorOptions(session)` y alimenta `src/components/layout/app-scope-selector.tsx` (`Todas las aplicaciones` como opción por defecto `"all"` omitiendo `?app=`, y cada `id` real persistido en `?app=<id>`).
+- **Capa de datos y validación (`src/modules/core/`):**
+  - `types.ts`: tipos de `CoreApp`, `CoreLocality`, `CoreSyncError`, `DashboardMetrics`, `ActivitySeriesPoint`, `AppBreakdown`, `ActionResult`.
+  - `formatters.ts`: fechas en zona horaria Argentina (`America/Argentina/Buenos_Aires`), números/porcentajes/USD en `es-AR` y `slugifyIdentifier`.
+  - `schemas.ts`: esquemas Zod compartidos para formularios y Server Actions (slug `^[a-z0-9_]+$`, semver simple `1.0.0`, JSON objeto válido para `config`).
+  - `queries.ts`: consultas de servidor detrás de `SuperadminSession` y `createSupabaseAdminClient` (`getAppSelectorOptions`, `getDashboardBundle`, `getCoreApps`, `getCoreLocalities`, `getSyncErrors`).
+- **Server Actions protegidas (`src/modules/core/actions/`):** todas validan `requireSuperadminOrThrow()`, usan `createSupabaseAdminClient(session, "core")` y llaman `revalidatePath`:
+  - `apps.ts`: `createAppAction`, `updateAppAction`, `changeAppStatusAction` (revalida `("/", "layout")` para refrescar el selector superior).
+  - `localities.ts`: `createLocalityAction`, `updateLocalityAction`, `toggleLocalityStatusAction` (sin borrado físico).
+  - `sync-errors.ts`: `deleteSyncErrorAction`, `purgeOldSyncErrorsAction` (elimina registros con más de 7 días).
+- **Vistas y componentes:**
+  - `/` (`src/app/(protected)/page.tsx` + `src/components/dashboard/{days-range-selector,activity-chart,breakdown-card}.tsx`): 7 tarjetas de uso, bloque de publicidad 30d con alerta si `expiring_in_5_days > 0`, gráfico `recharts` (`active_users` y `total_sessions`) con variables CSS claro/oscuro, y 3 desgloses (`by_version`, `by_locality`, `by_tier`).
+  - `/aplicaciones` (`src/app/(protected)/aplicaciones/page.tsx` + `src/components/apps/{apps-manager,app-form-dialog}.tsx`): tabla TanStack Table v9, alta/edición con `id` solo lectura al editar, y cambio rápido de estado con confirmación explícita para `maintenance` y `disabled`.
+  - `/localidades` (`src/app/(protected)/localidades/page.tsx` + `src/components/localities/{localities-manager,locality-form-dialog}.tsx`): tabla TanStack Table v9, alta con autogeneración de slug editable, edición y activación/desactivación con confirmación.
+  - `/errores-sincronizacion` (`src/app/(protected)/errores-sincronizacion/page.tsx` + `src/components/sync-errors/sync-errors-manager.tsx`): últimos 100 registros paginados (20 por página) con TanStack Table v9, filtro `?schema=` (`Todos`, `auth`, `karrito`, `taxiya`, `core`), visor de `payload` JSON con copia y confirmaciones destructivas para eliminar uno o purgar anteriores a 7 días.
 
 ## Hoja de ruta por fases
-- Fase 0 (completada el 2026-12-05): base del proyecto, skills, documentación en `.agents`, autenticación de superadmin, layout protegido y verificación de `core.apps`.
-- Fase 1: métricas globales, gestión de aplicaciones, localidades y registro de `sync_errors`.
+- Fase 0 (completada el 2026-12-05): base del proyecto, skills, documentación en `.agents`, autenticación de superadmin y layout protegido.
+- Fase 1 (completada el 2026-12-05): métricas globales, selector dinámico de aplicaciones, gestión de aplicaciones, localidades y visor de `sync_errors`.
 - Fase 2: gestión de usuarios, suspensiones y planes.
 - Fase 3: publicidad multi-aplicación, compresión WebP menor a 80 KB y reportes para WhatsApp.
 - Fase 4: módulos específicos de TaxiYa, Karrito y notificaciones push FCM.

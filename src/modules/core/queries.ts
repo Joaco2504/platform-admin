@@ -1,68 +1,373 @@
 import "server-only";
-import { createCoreServerClient } from "@/lib/supabase/server";
+import type { SuperadminSession } from "@/lib/auth/require-superadmin";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { hasSupabaseAdminEnv } from "@/lib/supabase/env";
 import type {
-  CoreAppSummary,
-  CoreAppsConnectionResult,
+  ActivitySeriesPoint,
+  AppBreakdown,
+  AppSelectorOption,
+  AppStatus,
+  CoreApp,
+  CoreLocality,
+  CoreSyncError,
+  DashboardDaysRange,
+  DashboardMetrics,
+  QueryResult,
+  SyncErrorSchemaFilter,
 } from "@/modules/core/types";
 
-type RawAppRow = Record<string, unknown>;
+const MISSING_ADMIN_ENV_ERROR =
+  "Falta SUPABASE_SERVICE_ROLE_KEY en .env.local. Completá las variables del entorno y reiniciá el servidor.";
 
-function normalizeAppRow(row: RawAppRow, index: number): CoreAppSummary {
-  const idCandidate = row.id ?? row.slug ?? row.code ?? row.app_id;
-  const nameCandidate = row.name ?? row.display_name ?? row.title ?? idCandidate;
-  const activeCandidate =
-    typeof row.is_active === "boolean"
-      ? row.is_active
-      : typeof row.active === "boolean"
-        ? row.active
-        : null;
+function toNumber(value: unknown, fallback = 0): number {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
 
+function toAppStatus(value: unknown): AppStatus {
+  if (value === "maintenance" || value === "disabled") {
+    return value;
+  }
+  return "active";
+}
+
+function normalizeConfig(value: unknown): Record<string, unknown> {
+  if (typeof value === "object" && value !== null && !Array.isArray(value)) {
+    return value as Record<string, unknown>;
+  }
+  return {};
+}
+
+function normalizeApp(row: Record<string, unknown>): CoreApp {
   return {
-    id: String(idCandidate ?? `app-${index + 1}`),
-    name: String(nameCandidate ?? "Sin nombre"),
-    isActive: activeCandidate,
+    id: String(row.id ?? ""),
+    name: String(row.name ?? ""),
+    package_name:
+      typeof row.package_name === "string" ? row.package_name : null,
+    schema_name: typeof row.schema_name === "string" ? row.schema_name : null,
+    status: toAppStatus(row.status),
+    min_version:
+      typeof row.min_version === "string" && row.min_version.trim()
+        ? row.min_version
+        : "1.0.0",
+    maintenance_message:
+      typeof row.maintenance_message === "string"
+        ? row.maintenance_message
+        : null,
+    config: normalizeConfig(row.config),
+    created_at: String(row.created_at ?? ""),
+    updated_at: String(row.updated_at ?? ""),
   };
 }
 
-/**
- * Consulta `core.apps` para confirmar conectividad y lectura del esquema `core`
- * con la sesión actual del superadministrador.
- */
-export async function getCoreAppsConnectionStatus(): Promise<CoreAppsConnectionResult> {
+function normalizeLocality(row: Record<string, unknown>): CoreLocality {
+  return {
+    id: String(row.id ?? ""),
+    name: String(row.name ?? ""),
+    province: String(row.province ?? ""),
+    country: String(row.country ?? "AR"),
+    is_active: Boolean(row.is_active),
+    created_at: String(row.created_at ?? ""),
+  };
+}
+
+function normalizeSyncError(row: Record<string, unknown>): CoreSyncError {
+  return {
+    id: String(row.id ?? ""),
+    created_at: String(row.created_at ?? ""),
+    source_schema: String(row.source_schema ?? ""),
+    source_table: String(row.source_table ?? ""),
+    record_id:
+      row.record_id !== null && row.record_id !== undefined
+        ? String(row.record_id)
+        : null,
+    error_message: String(row.error_message ?? ""),
+    payload: row.payload ?? null,
+  };
+}
+
+export async function getAppSelectorOptions(
+  session: SuperadminSession
+): Promise<QueryResult<AppSelectorOption[]>> {
+  if (!hasSupabaseAdminEnv()) {
+    return { ok: false, error: MISSING_ADMIN_ENV_ERROR, code: "CONFIG_ERROR" };
+  }
+
   try {
-    const supabase = await createCoreServerClient();
-    const { data, count, error } = await supabase
+    const admin = createSupabaseAdminClient(session, "core");
+    const { data, error } = await admin
       .from("apps")
-      .select("*", { count: "exact" })
-      .limit(20);
-    const checkedAt = new Date().toISOString();
+      .select("id, name, status")
+      .order("name", { ascending: true });
 
     if (error) {
-      return {
-        connected: false,
-        errorMessage: error.message,
-        errorCode: error.code ?? null,
-        checkedAt,
-      };
+      return { ok: false, error: error.message, code: error.code };
     }
 
-    const rows = Array.isArray(data) ? (data as RawAppRow[]) : [];
-
+    const rows = Array.isArray(data) ? (data as Record<string, unknown>[]) : [];
     return {
-      connected: true,
-      totalCount: count ?? rows.length,
-      apps: rows.map(normalizeAppRow),
-      checkedAt,
+      ok: true,
+      data: rows.map((row) => ({
+        id: String(row.id ?? ""),
+        name: String(row.name ?? ""),
+        status: toAppStatus(row.status),
+      })),
     };
   } catch (err) {
     return {
-      connected: false,
-      errorMessage:
+      ok: false,
+      error:
         err instanceof Error
           ? err.message
-          : "Error inesperado al consultar core.apps.",
-      errorCode: null,
-      checkedAt: new Date().toISOString(),
+          : "No se pudo cargar la lista de aplicaciones.",
+    };
+  }
+}
+
+export interface DashboardBundle {
+  metrics: DashboardMetrics;
+  series: ActivitySeriesPoint[];
+  breakdown: AppBreakdown;
+}
+
+export async function getDashboardBundle(
+  session: SuperadminSession,
+  params: { appId: string | null; days: DashboardDaysRange }
+): Promise<QueryResult<DashboardBundle>> {
+  if (!hasSupabaseAdminEnv()) {
+    return { ok: false, error: MISSING_ADMIN_ENV_ERROR, code: "CONFIG_ERROR" };
+  }
+
+  try {
+    const admin = createSupabaseAdminClient(session, "core");
+
+    const [metricsRes, seriesRes, breakdownRes, localitiesRes] =
+      await Promise.all([
+        admin.rpc("get_dashboard_metrics", { p_app_id: params.appId }),
+        admin.rpc("get_activity_series", {
+          p_days: params.days,
+          p_app_id: params.appId,
+        }),
+        admin.rpc("get_app_breakdown", {
+          p_days: params.days,
+          p_app_id: params.appId,
+        }),
+        admin.from("localities").select("id, name"),
+      ]);
+
+    if (metricsRes.error) {
+      return {
+        ok: false,
+        error: `Error en get_dashboard_metrics: ${metricsRes.error.message}`,
+        code: metricsRes.error.code,
+      };
+    }
+
+    if (seriesRes.error) {
+      return {
+        ok: false,
+        error: `Error en get_activity_series: ${seriesRes.error.message}`,
+        code: seriesRes.error.code,
+      };
+    }
+
+    if (breakdownRes.error) {
+      return {
+        ok: false,
+        error: `Error en get_app_breakdown: ${breakdownRes.error.message}`,
+        code: breakdownRes.error.code,
+      };
+    }
+
+    const rawMetrics = (metricsRes.data ?? {}) as Record<string, unknown>;
+    const rawAds = (rawMetrics.ads_30d ?? {}) as Record<string, unknown>;
+
+    const metrics: DashboardMetrics = {
+      date_ar: String(rawMetrics.date_ar ?? ""),
+      app_filter: String(rawMetrics.app_filter ?? "all"),
+      active_last_1h: toNumber(rawMetrics.active_last_1h),
+      dau: toNumber(rawMetrics.dau),
+      wau: toNumber(rawMetrics.wau),
+      mau: toNumber(rawMetrics.mau),
+      stickiness_pct: toNumber(rawMetrics.stickiness_pct),
+      retention_7d_pct: toNumber(rawMetrics.retention_7d_pct),
+      cross_app_users: toNumber(rawMetrics.cross_app_users),
+      ads_30d: {
+        impressions: toNumber(rawAds.impressions),
+        clicks: toNumber(rawAds.clicks),
+        ctr_pct: toNumber(rawAds.ctr_pct),
+        active_revenue_usd: toNumber(rawAds.active_revenue_usd),
+        expiring_in_5_days: toNumber(rawAds.expiring_in_5_days),
+      },
+    };
+
+    const rawSeries = Array.isArray(seriesRes.data)
+      ? (seriesRes.data as Record<string, unknown>[])
+      : [];
+    const series: ActivitySeriesPoint[] = rawSeries.map((point) => ({
+      activity_date: String(point.activity_date ?? ""),
+      active_users: toNumber(point.active_users),
+      total_sessions: toNumber(point.total_sessions),
+    }));
+
+    const localityNameMap = new Map<string, string>();
+    if (!localitiesRes.error && Array.isArray(localitiesRes.data)) {
+      for (const row of localitiesRes.data as Record<string, unknown>[]) {
+        const id = String(row.id ?? "");
+        const name = String(row.name ?? "");
+        if (id && name) {
+          localityNameMap.set(id, name);
+        }
+      }
+    }
+
+    const rawBreakdown = (breakdownRes.data ?? {}) as Record<string, unknown>;
+    const rawByVersion = Array.isArray(rawBreakdown.by_version)
+      ? (rawBreakdown.by_version as Record<string, unknown>[])
+      : [];
+    const rawByLocality = Array.isArray(rawBreakdown.by_locality)
+      ? (rawBreakdown.by_locality as Record<string, unknown>[])
+      : [];
+    const rawByTier = Array.isArray(rawBreakdown.by_tier)
+      ? (rawBreakdown.by_tier as Record<string, unknown>[])
+      : [];
+
+    const breakdown: AppBreakdown = {
+      by_version: rawByVersion.map((item) => ({
+        app_version: String(item.app_version ?? "sin_version"),
+        users: toNumber(item.users),
+      })),
+      by_locality: rawByLocality.map((item) => {
+        const localityId = String(item.locality_id ?? "sin_localidad");
+        const localityName =
+          localityId === "sin_localidad"
+            ? "Sin localidad"
+            : (localityNameMap.get(localityId) ?? localityId);
+        return {
+          locality_id: localityId,
+          locality_name: localityName,
+          users: toNumber(item.users),
+        };
+      }),
+      by_tier: rawByTier.map((item) => ({
+        subscription_tier: String(item.subscription_tier ?? "free"),
+        users: toNumber(item.users),
+      })),
+    };
+
+    return { ok: true, data: { metrics, series, breakdown } };
+  } catch (err) {
+    return {
+      ok: false,
+      error:
+        err instanceof Error
+          ? err.message
+          : "No se pudieron cargar las métricas del tablero.",
+    };
+  }
+}
+
+export async function getCoreApps(
+  session: SuperadminSession
+): Promise<QueryResult<CoreApp[]>> {
+  if (!hasSupabaseAdminEnv()) {
+    return { ok: false, error: MISSING_ADMIN_ENV_ERROR, code: "CONFIG_ERROR" };
+  }
+
+  try {
+    const admin = createSupabaseAdminClient(session, "core");
+    const { data, error } = await admin
+      .from("apps")
+      .select(
+        "id, name, package_name, schema_name, status, min_version, maintenance_message, config, created_at, updated_at"
+      )
+      .order("name", { ascending: true });
+
+    if (error) {
+      return { ok: false, error: error.message, code: error.code };
+    }
+
+    const rows = Array.isArray(data) ? (data as Record<string, unknown>[]) : [];
+    return { ok: true, data: rows.map(normalizeApp) };
+  } catch (err) {
+    return {
+      ok: false,
+      error:
+        err instanceof Error
+          ? err.message
+          : "No se pudo consultar core.apps.",
+    };
+  }
+}
+
+export async function getCoreLocalities(
+  session: SuperadminSession
+): Promise<QueryResult<CoreLocality[]>> {
+  if (!hasSupabaseAdminEnv()) {
+    return { ok: false, error: MISSING_ADMIN_ENV_ERROR, code: "CONFIG_ERROR" };
+  }
+
+  try {
+    const admin = createSupabaseAdminClient(session, "core");
+    const { data, error } = await admin
+      .from("localities")
+      .select("id, name, province, country, is_active, created_at")
+      .order("name", { ascending: true });
+
+    if (error) {
+      return { ok: false, error: error.message, code: error.code };
+    }
+
+    const rows = Array.isArray(data) ? (data as Record<string, unknown>[]) : [];
+    return { ok: true, data: rows.map(normalizeLocality) };
+  } catch (err) {
+    return {
+      ok: false,
+      error:
+        err instanceof Error
+          ? err.message
+          : "No se pudo consultar core.localities.",
+    };
+  }
+}
+
+export async function getSyncErrors(
+  session: SuperadminSession,
+  schemaFilter: SyncErrorSchemaFilter
+): Promise<QueryResult<CoreSyncError[]>> {
+  if (!hasSupabaseAdminEnv()) {
+    return { ok: false, error: MISSING_ADMIN_ENV_ERROR, code: "CONFIG_ERROR" };
+  }
+
+  try {
+    const admin = createSupabaseAdminClient(session, "core");
+    let query = admin
+      .from("sync_errors")
+      .select(
+        "id, created_at, source_schema, source_table, record_id, error_message, payload"
+      )
+      .order("created_at", { ascending: false })
+      .limit(100);
+
+    if (schemaFilter !== "all") {
+      query = query.eq("source_schema", schemaFilter);
+    }
+
+    const { data, error } = await query;
+
+    if (error) {
+      return { ok: false, error: error.message, code: error.code };
+    }
+
+    const rows = Array.isArray(data) ? (data as Record<string, unknown>[]) : [];
+    return { ok: true, data: rows.map(normalizeSyncError) };
+  } catch (err) {
+    return {
+      ok: false,
+      error:
+        err instanceof Error
+          ? err.message
+          : "No se pudo consultar core.sync_errors.",
     };
   }
 }
