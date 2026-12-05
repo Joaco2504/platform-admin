@@ -40,6 +40,32 @@ export interface CoreApp {
   updated_at: string;
 }
 
+export interface AppMembershipBreakdown {
+  total: number;
+  byPlan: {
+    free: number;
+    no_ads: number;
+    premium: number;
+  };
+  byStatus: {
+    active: number;
+    suspended: number;
+    pending_verification: number;
+  };
+}
+
+export interface CoreAppWithStats extends CoreApp {
+  registered_users: number;
+  active_users_30d: number;
+  memberships: AppMembershipBreakdown;
+}
+
+export interface CoreAppDetailData {
+  app: CoreAppWithStats;
+  metrics: DashboardMetrics;
+  activitySeries30d: ActivitySeriesPoint[];
+}
+
 export interface CoreLocality {
   id: string;
   name: string;

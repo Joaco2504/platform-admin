@@ -80,6 +80,10 @@ export interface CoreAdCampaign {
 export interface AdsSummaryMetrics {
   activePaidCount: number;
   activeHouseCount: number;
+  scheduledCount: number;
+  pausedCount: number;
+  pendingCount: number;
+  finishedCount: number;
   activeRevenueUsd: number;
   impressions: number;
   clicks: number;

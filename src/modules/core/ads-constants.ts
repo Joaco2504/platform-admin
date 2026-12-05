@@ -41,8 +41,8 @@ export const ADVERTISER_BILLING_LABELS: Record<AdvertiserBillingStatus, string> 
 export const CAMPAIGN_STATUS_LABELS: Record<CampaignComputedStatus, string> = {
   active: "Activa",
   paused: "Pausada",
-  scheduled: "Programada",
-  expired: "Vencida",
+  scheduled: "Pendiente",
+  expired: "Finalizada",
 };
 
 export function parseAdsTab(value: string | null | undefined): AdsTab {

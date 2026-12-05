@@ -12,6 +12,7 @@ import {
   campaignFormSchema,
   changeAdvertiserBillingSchema,
   deleteCampaignSchema,
+  finishCampaignSchema,
   toggleAdPackageSchema,
   toggleCampaignActiveSchema,
   type AdPackageFormValues,
@@ -421,6 +422,53 @@ export async function deleteCampaignAction(input: {
       error: formatActionError(
         err,
         "No se pudo eliminar la campaña. Revisá la conexión y probá de nuevo."
+      ),
+    };
+  }
+}
+
+export async function finishCampaignAction(input: {
+  id: string;
+}): Promise<ActionResult> {
+  try {
+    const session = await requireSuperadminOrThrow();
+    const parsed = finishCampaignSchema.safeParse(input);
+
+    if (!parsed.success) {
+      return {
+        ok: false,
+        error: parsed.error.issues[0]?.message ?? "Identificador inválido.",
+      };
+    }
+
+    const admin = createSupabaseAdminClient(session, "core");
+    const { error } = await admin
+      .from("ad_campaigns")
+      .update({
+        is_active: false,
+        expires_at: new Date().toISOString(),
+      })
+      .eq("id", parsed.data.id);
+
+    if (error) {
+      return {
+        ok: false,
+        error: `No se pudo finalizar la campaña: ${error.message}`,
+      };
+    }
+
+    revalidateAdsRoutes();
+
+    return {
+      ok: true,
+      message: "Campaña finalizada.",
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      error: formatActionError(
+        err,
+        "No se pudo finalizar la campaña. Revisá la conexión y probá de nuevo."
       ),
     };
   }

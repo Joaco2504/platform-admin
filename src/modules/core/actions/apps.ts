@@ -123,6 +123,7 @@ export async function updateAppAction(
 
     revalidatePath("/", "layout");
     revalidatePath("/aplicaciones");
+    revalidatePath(`/aplicaciones/${parsed.data.id}`);
 
     return {
       ok: true,
@@ -181,6 +182,7 @@ export async function changeAppStatusAction(input: {
 
     revalidatePath("/", "layout");
     revalidatePath("/aplicaciones");
+    revalidatePath(`/aplicaciones/${parsed.data.id}`);
 
     const statusText =
       parsed.data.status === "active"

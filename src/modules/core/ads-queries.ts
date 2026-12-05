@@ -63,12 +63,12 @@ function computeCampaignStatus(
   expiresAt: string,
   nowMs: number
 ): CampaignComputedStatus {
+  const expiresMs = Date.parse(expiresAt);
+  if (!Number.isNaN(expiresMs) && expiresMs <= nowMs) {
+    return "expired";
+  }
   if (!isActive) {
     return "paused";
-  }
-  const expiresMs = Date.parse(expiresAt);
-  if (!Number.isNaN(expiresMs) && expiresMs < nowMs) {
-    return "expired";
   }
   const startsMs = Date.parse(startsAt);
   if (!Number.isNaN(startsMs) && startsMs > nowMs) {
@@ -429,6 +429,9 @@ export async function getAdsPageData(
 
     let activePaidCount = 0;
     let activeHouseCount = 0;
+    let scheduledCount = 0;
+    let pausedCount = 0;
+    let finishedCount = 0;
     let activeRevenueUsd = 0;
     let totalImpressions = 0;
     let totalClicks = 0;
@@ -442,9 +445,15 @@ export async function getAdsPageData(
           activePaidCount += 1;
           activeRevenueUsd += campaign.agreed_price;
         }
-      }
-      if (campaign.is_active && campaign.days_left <= 5) {
-        expiringSoonCount += 1;
+        if (campaign.days_left >= 0 && campaign.days_left <= 5) {
+          expiringSoonCount += 1;
+        }
+      } else if (campaign.computed_status === "scheduled") {
+        scheduledCount += 1;
+      } else if (campaign.computed_status === "paused") {
+        pausedCount += 1;
+      } else if (campaign.computed_status === "expired") {
+        finishedCount += 1;
       }
       totalImpressions += campaign.impressions;
       totalClicks += campaign.clicks;
@@ -453,6 +462,10 @@ export async function getAdsPageData(
     const summary: AdsSummaryMetrics = {
       activePaidCount,
       activeHouseCount,
+      scheduledCount,
+      pausedCount,
+      pendingCount: scheduledCount + pausedCount,
+      finishedCount,
       activeRevenueUsd,
       impressions: totalImpressions,
       clicks: totalClicks,

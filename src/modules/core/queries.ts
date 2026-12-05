@@ -2,12 +2,16 @@ import "server-only";
 import type { SuperadminSession } from "@/lib/auth/require-superadmin";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { hasSupabaseAdminEnv } from "@/lib/supabase/env";
+import { toDateInputValueAR } from "@/modules/core/formatters";
 import type {
   ActivitySeriesPoint,
   AppBreakdown,
+  AppMembershipBreakdown,
   AppSelectorOption,
   AppStatus,
   CoreApp,
+  CoreAppDetailData,
+  CoreAppWithStats,
   CoreLocality,
   CoreSyncError,
   DashboardDaysRange,
@@ -361,6 +365,257 @@ export async function getCoreApps(
         err instanceof Error
           ? err.message
           : "No se pudo consultar core.apps.",
+    };
+  }
+}
+
+function createEmptyMembershipBreakdown(): AppMembershipBreakdown {
+  return {
+    total: 0,
+    byPlan: { free: 0, no_ads: 0, premium: 0 },
+    byStatus: { active: 0, suspended: 0, pending_verification: 0 },
+  };
+}
+
+function accumulateMembership(
+  bucket: AppMembershipBreakdown,
+  tier: unknown,
+  status: unknown
+): void {
+  bucket.total += 1;
+  if (tier === "premium") {
+    bucket.byPlan.premium += 1;
+  } else if (tier === "no_ads") {
+    bucket.byPlan.no_ads += 1;
+  } else {
+    bucket.byPlan.free += 1;
+  }
+
+  if (status === "suspended") {
+    bucket.byStatus.suspended += 1;
+  } else if (status === "pending_verification") {
+    bucket.byStatus.pending_verification += 1;
+  } else {
+    bucket.byStatus.active += 1;
+  }
+}
+
+export async function getCoreAppsWithStats(
+  session: SuperadminSession
+): Promise<QueryResult<CoreAppWithStats[]>> {
+  if (!hasSupabaseAdminEnv()) {
+    return { ok: false, error: MISSING_ADMIN_ENV_ERROR, code: "CONFIG_ERROR" };
+  }
+
+  try {
+    const admin = createSupabaseAdminClient(session, "core");
+    const minDate30d = toDateInputValueAR(
+      new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString()
+    );
+
+    const [appsRes, membershipsRes, activityRes] = await Promise.all([
+      admin
+        .from("apps")
+        .select(
+          "id, name, package_name, schema_name, status, min_version, maintenance_message, config, created_at, updated_at"
+        )
+        .order("name", { ascending: true }),
+      admin
+        .from("app_memberships")
+        .select("app_id, subscription_tier, status"),
+      admin
+        .from("user_activity_daily")
+        .select("app_id, user_id")
+        .gte("activity_date", minDate30d),
+    ]);
+
+    if (appsRes.error) {
+      return {
+        ok: false,
+        error: appsRes.error.message,
+        code: appsRes.error.code,
+      };
+    }
+
+    const membershipMap = new Map<string, AppMembershipBreakdown>();
+    if (!membershipsRes.error && Array.isArray(membershipsRes.data)) {
+      for (const row of membershipsRes.data as Record<string, unknown>[]) {
+        const appId = String(row.app_id ?? "");
+        if (!appId) continue;
+        let bucket = membershipMap.get(appId);
+        if (!bucket) {
+          bucket = createEmptyMembershipBreakdown();
+          membershipMap.set(appId, bucket);
+        }
+        accumulateMembership(bucket, row.subscription_tier, row.status);
+      }
+    }
+
+    const activeUsersMap = new Map<string, Set<string>>();
+    if (!activityRes.error && Array.isArray(activityRes.data)) {
+      for (const row of activityRes.data as Record<string, unknown>[]) {
+        const appId = String(row.app_id ?? "");
+        const userId = String(row.user_id ?? "");
+        if (!appId || !userId) continue;
+        let set = activeUsersMap.get(appId);
+        if (!set) {
+          set = new Set<string>();
+          activeUsersMap.set(appId, set);
+        }
+        set.add(userId);
+      }
+    }
+
+    const rows = Array.isArray(appsRes.data)
+      ? (appsRes.data as Record<string, unknown>[])
+      : [];
+
+    const enriched: CoreAppWithStats[] = rows.map((row) => {
+      const base = normalizeApp(row);
+      const breakdown =
+        membershipMap.get(base.id) ?? createEmptyMembershipBreakdown();
+      const active30d = activeUsersMap.get(base.id)?.size ?? 0;
+
+      return {
+        ...base,
+        registered_users: breakdown.total,
+        active_users_30d: active30d,
+        memberships: breakdown,
+      };
+    });
+
+    return { ok: true, data: enriched };
+  } catch (err) {
+    return {
+      ok: false,
+      error:
+        err instanceof Error
+          ? err.message
+          : "No se pudo consultar core.apps.",
+    };
+  }
+}
+
+export async function getCoreAppDetail(
+  session: SuperadminSession,
+  appId: string
+): Promise<QueryResult<CoreAppDetailData | null>> {
+  if (!hasSupabaseAdminEnv()) {
+    return { ok: false, error: MISSING_ADMIN_ENV_ERROR, code: "CONFIG_ERROR" };
+  }
+
+  const trimmedId = appId.trim();
+  if (!trimmedId) {
+    return { ok: true, data: null };
+  }
+
+  try {
+    const admin = createSupabaseAdminClient(session, "core");
+
+    const { data: appRow, error: appError } = await admin
+      .from("apps")
+      .select(
+        "id, name, package_name, schema_name, status, min_version, maintenance_message, config, created_at, updated_at"
+      )
+      .eq("id", trimmedId)
+      .maybeSingle();
+
+    if (appError) {
+      return { ok: false, error: appError.message, code: appError.code };
+    }
+
+    if (!appRow) {
+      return { ok: true, data: null };
+    }
+
+    const [metricsRes, seriesRes, membershipsRes] = await Promise.all([
+      admin.rpc("get_dashboard_metrics", { p_app_id: trimmedId }),
+      admin.rpc("get_activity_series", { p_days: 30, p_app_id: trimmedId }),
+      admin
+        .from("app_memberships")
+        .select("subscription_tier, status")
+        .eq("app_id", trimmedId),
+    ]);
+
+    if (metricsRes.error) {
+      return {
+        ok: false,
+        error: `Error en get_dashboard_metrics: ${metricsRes.error.message}`,
+        code: metricsRes.error.code,
+      };
+    }
+
+    if (seriesRes.error) {
+      return {
+        ok: false,
+        error: `Error en get_activity_series: ${seriesRes.error.message}`,
+        code: seriesRes.error.code,
+      };
+    }
+
+    const breakdown = createEmptyMembershipBreakdown();
+    if (!membershipsRes.error && Array.isArray(membershipsRes.data)) {
+      for (const row of membershipsRes.data as Record<string, unknown>[]) {
+        accumulateMembership(breakdown, row.subscription_tier, row.status);
+      }
+    }
+
+    const rawMetrics = (metricsRes.data ?? {}) as Record<string, unknown>;
+    const rawAds = (rawMetrics.ads_30d ?? {}) as Record<string, unknown>;
+
+    const metrics: DashboardMetrics = {
+      date_ar: String(rawMetrics.date_ar ?? ""),
+      app_filter: String(rawMetrics.app_filter ?? trimmedId),
+      active_last_1h: toNumber(rawMetrics.active_last_1h),
+      dau: toNumber(rawMetrics.dau),
+      wau: toNumber(rawMetrics.wau),
+      mau: toNumber(rawMetrics.mau),
+      stickiness_pct: toNumber(rawMetrics.stickiness_pct),
+      retention_7d_pct: toNumber(rawMetrics.retention_7d_pct),
+      cross_app_users: toNumber(rawMetrics.cross_app_users),
+      ads_30d: {
+        impressions: toNumber(rawAds.impressions),
+        clicks: toNumber(rawAds.clicks),
+        ctr_pct: toNumber(rawAds.ctr_pct),
+        active_revenue_usd: toNumber(rawAds.active_revenue_usd),
+        expiring_in_5_days: toNumber(rawAds.expiring_in_5_days),
+      },
+    };
+
+    const rawSeries = Array.isArray(seriesRes.data)
+      ? (seriesRes.data as Record<string, unknown>[])
+      : [];
+    const activitySeries30d: ActivitySeriesPoint[] = rawSeries
+      .map((point) => ({
+        activity_date: String(point.activity_date ?? ""),
+        active_users: toNumber(point.active_users),
+        total_sessions: toNumber(point.total_sessions),
+      }))
+      .sort((a, b) => a.activity_date.localeCompare(b.activity_date));
+
+    const baseApp = normalizeApp(appRow as Record<string, unknown>);
+    const enrichedApp: CoreAppWithStats = {
+      ...baseApp,
+      registered_users: breakdown.total,
+      active_users_30d: metrics.mau,
+      memberships: breakdown,
+    };
+
+    return {
+      ok: true,
+      data: {
+        app: enrichedApp,
+        metrics,
+        activitySeries30d,
+      },
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      error:
+        err instanceof Error
+          ? err.message
+          : "No se pudo cargar el detalle de la aplicación.",
     };
   }
 }

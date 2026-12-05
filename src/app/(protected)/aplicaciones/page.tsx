@@ -1,31 +1,44 @@
 import { Suspense } from "react";
-import { AlertCircle } from "lucide-react";
 import { AppsManager } from "@/components/apps/apps-manager";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { ErrorState } from "@/components/aurora/error-state";
+import { LoadingState } from "@/components/aurora/loading-state";
+import { RefreshButton } from "@/components/core/refresh-button";
 import { requireSuperadmin } from "@/lib/auth/require-superadmin";
-import { getCoreApps } from "@/modules/core/queries";
+import { getCoreAppsWithStats } from "@/modules/core/queries";
+
+function AplicacionesFallback() {
+  return (
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-2">
+          <div className="h-8 w-44 rounded-lg bg-secondary motion-safe:animate-pulse" />
+          <div className="h-4 w-72 max-w-full rounded-md bg-secondary/80 motion-safe:animate-pulse" />
+        </div>
+        <div className="flex gap-2">
+          <div className="h-9 w-28 rounded-[10px] bg-secondary motion-safe:animate-pulse" />
+          <div className="h-9 w-36 rounded-[10px] bg-secondary motion-safe:animate-pulse" />
+        </div>
+      </div>
+
+      <LoadingState variant="cards" rows={4} label="Cargando aplicaciones" />
+      <div className="h-16 rounded-2xl border border-border bg-card motion-safe:animate-pulse" />
+      <LoadingState variant="cards" rows={3} label="Cargando catálogo de aplicaciones" />
+    </div>
+  );
+}
 
 async function AplicacionesContent() {
   const session = await requireSuperadmin();
-  const appsRes = await getCoreApps(session);
+  const appsRes = await getCoreAppsWithStats(session);
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Aplicaciones</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Catálogo de aplicaciones en{" "}
-          <code className="font-mono">core.apps</code>, versión mínima y estado
-          operativo.
-        </p>
-      </div>
-
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-6">
       {!appsRes.ok ? (
-        <Alert variant="destructive">
-          <AlertCircle className="size-4" />
-          <AlertTitle>No se pudo cargar core.apps</AlertTitle>
-          <AlertDescription>{appsRes.error}</AlertDescription>
-        </Alert>
+        <ErrorState
+          title="No se pudo cargar core.apps"
+          description={appsRes.error}
+          action={<RefreshButton label="Reintentar" />}
+        />
       ) : (
         <AppsManager apps={appsRes.data} />
       )}
@@ -35,14 +48,7 @@ async function AplicacionesContent() {
 
 export default function AplicacionesPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="mx-auto w-full max-w-6xl space-y-4">
-          <div className="h-8 w-48 animate-pulse rounded-md bg-muted" />
-          <div className="h-64 animate-pulse rounded-xl border border-border bg-card" />
-        </div>
-      }
-    >
+    <Suspense fallback={<AplicacionesFallback />}>
       <AplicacionesContent />
     </Suspense>
   );

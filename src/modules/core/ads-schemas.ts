@@ -218,3 +218,7 @@ export const toggleCampaignActiveSchema = z.object({
 export const deleteCampaignSchema = z.object({
   id: z.string().trim().regex(UUID_REGEX, "Identificador de campaña inválido."),
 });
+
+export const finishCampaignSchema = z.object({
+  id: z.string().trim().regex(UUID_REGEX, "Identificador de campaña inválido."),
+});

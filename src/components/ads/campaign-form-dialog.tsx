@@ -4,25 +4,15 @@ import * as React from "react";
 import Image from "next/image";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { AppIcon } from "@/components/aurora/app-icon";
+import { AuroraButton } from "@/components/aurora/button";
+import { ErrorState } from "@/components/aurora/error-state";
+import { Modal } from "@/components/aurora/modal";
 import {
-  AlertCircle,
-  AlertTriangle,
-  CheckCircle2,
-  ImageIcon,
-  Loader2,
-  Upload,
-} from "lucide-react";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+  notifyError,
+  notifySuccess,
+} from "@/components/aurora/toast-notification";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -83,7 +73,7 @@ function getDefaultDateInputs(): { start: string; end: string } {
   };
 }
 
-interface CampaignFormDialogProps {
+export interface CampaignFormDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   editingCampaign: CoreAdCampaign | null;
@@ -91,7 +81,7 @@ interface CampaignFormDialogProps {
   packages: CoreAdPackage[];
   apps: AppSelectorOption[];
   localities: CoreLocality[];
-  onSuccess: (message: string) => void;
+  onSuccess?: (message: string) => void;
 }
 
 function buildDefaults(
@@ -159,7 +149,7 @@ function CampaignFormBody({
   apps: AppSelectorOption[];
   localities: CoreLocality[];
   onClose: () => void;
-  onSuccess: (message: string) => void;
+  onSuccess?: (message: string) => void;
 }) {
   const isEditing = Boolean(editingCampaign);
   const [serverError, setServerError] = React.useState<string | null>(null);
@@ -226,6 +216,9 @@ function CampaignFormBody({
     if (!compressed.ok) {
       setIsUploading(false);
       setUploadError(compressed.error);
+      notifyError("No se pudo comprimir la imagen", {
+        description: compressed.error,
+      });
       event.target.value = "";
       return;
     }
@@ -256,19 +249,24 @@ function CampaignFormBody({
       };
 
       if (!response.ok || !payload.url) {
-        setUploadError(
-          payload.error ?? "No se pudo subir la imagen a core_public."
-        );
+        const message =
+          payload.error ?? "No se pudo subir la imagen a core_public.";
+        setUploadError(message);
+        notifyError("No se pudo subir el creativo", { description: message });
         setIsUploading(false);
         return;
       }
 
       setValue("image_url", payload.url, { shouldValidate: true });
+      notifySuccess("Creativo WebP subido", {
+        description: `Peso final: ${formatKb(compressed.compressedBytes)}.`,
+      });
       setIsUploading(false);
     } catch {
-      setUploadError(
-        "No se pudo subir la imagen. Revisá la conexión y probá de nuevo."
-      );
+      const message =
+        "No se pudo subir la imagen. Revisá la conexión y probá de nuevo.";
+      setUploadError(message);
+      notifyError("Error de conexión al subir", { description: message });
       setIsUploading(false);
     }
   }
@@ -329,10 +327,14 @@ function CampaignFormBody({
 
       if (!result.ok) {
         setServerError(result.error);
+        notifyError("No se pudo guardar la campaña", {
+          description: result.error,
+        });
         return;
       }
 
-      onSuccess(result.message);
+      notifySuccess(result.message);
+      onSuccess?.(result.message);
       onClose();
     });
   }
@@ -348,20 +350,22 @@ function CampaignFormBody({
           : "";
 
   return (
-    <>
+    <div className="space-y-4">
       {serverError ? (
-        <Alert variant="destructive">
-          <AlertCircle className="size-4" />
-          <AlertDescription>{serverError}</AlertDescription>
-        </Alert>
+        <ErrorState
+          compact
+          title="Error al guardar"
+          description={serverError}
+        />
       ) : null}
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
-        <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/30 px-3 py-2.5">
-          <div>
+        {/* Promoción cruzada */}
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-secondary/45 px-3.5 py-3">
+          <div className="space-y-0.5">
             <Label
               htmlFor="campaign-house-ad"
-              className="cursor-pointer text-sm font-medium"
+              className="cursor-pointer text-sm font-semibold text-foreground"
             >
               Promoción cruzada interna
             </Label>
@@ -377,6 +381,7 @@ function CampaignFormBody({
           />
         </div>
 
+        {/* Título y formato */}
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label htmlFor="campaign-title">Título</Label>
@@ -491,10 +496,13 @@ function CampaignFormBody({
         </div>
 
         {/* Creativo WebP */}
-        <div className="space-y-2 rounded-lg border border-border p-3">
+        <div className="space-y-3 rounded-xl border border-border bg-secondary/25 p-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <Label htmlFor="campaign-image-file" className="text-sm">
+            <div className="space-y-0.5">
+              <Label
+                htmlFor="campaign-image-file"
+                className="text-sm font-semibold text-foreground"
+              >
                 Imagen del creativo (WebP menor a 80 KB)
               </Label>
               <p className="text-xs text-muted-foreground">
@@ -504,16 +512,20 @@ function CampaignFormBody({
             </div>
             <label
               htmlFor="campaign-image-file"
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-input bg-background px-3 py-1.5 text-xs font-medium hover:bg-muted"
+              className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-xl border border-border bg-card px-3.5 text-xs font-semibold text-foreground shadow-[var(--aurora-shadow-xs)] transition-colors hover:bg-secondary/75"
             >
               {isUploading ? (
                 <>
-                  <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                  <AppIcon
+                    name="spinner"
+                    size="xs"
+                    className="animate-spin text-primary"
+                  />
                   <span>Procesando</span>
                 </>
               ) : (
                 <>
-                  <Upload className="size-3.5" aria-hidden="true" />
+                  <AppIcon name="upload" size="xs" className="text-primary" />
                   <span>Subir imagen</span>
                 </>
               )}
@@ -529,25 +541,27 @@ function CampaignFormBody({
           </div>
 
           {uploadError ? (
-            <Alert variant="destructive">
-              <AlertCircle className="size-4" />
-              <AlertDescription>{uploadError}</AlertDescription>
-            </Alert>
+            <ErrorState
+              compact
+              title="No se pudo subir la imagen"
+              description={uploadError}
+            />
           ) : null}
 
           {compressionStats ? (
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <CheckCircle2
-                className="size-3.5 shrink-0 text-secondary"
-                aria-hidden="true"
+            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-[color-mix(in_srgb,var(--aurora-success)_30%,transparent)] bg-[color-mix(in_srgb,var(--aurora-success)_10%,transparent)] px-3 py-2 text-xs text-foreground">
+              <AppIcon
+                name="checkCircle"
+                size="xs"
+                className="shrink-0 text-[var(--aurora-success)]"
               />
               <span>
                 Original:{" "}
-                <strong className="font-mono text-foreground">
+                <strong className="font-mono tabular-nums">
                   {formatKb(compressionStats.originalBytes)}
                 </strong>{" "}
-                a WebP:{" "}
-                <strong className="font-mono text-foreground">
+                → WebP:{" "}
+                <strong className="font-mono tabular-nums">
                   {formatKb(compressionStats.compressedBytes)}
                 </strong>
               </span>
@@ -555,7 +569,7 @@ function CampaignFormBody({
           ) : null}
 
           {isRenderableImageUrl(previewSrc) ? (
-            <div className="relative h-32 w-full overflow-hidden rounded-lg border border-border bg-muted/40">
+            <div className="relative h-36 w-full overflow-hidden rounded-xl border border-border bg-card">
               <Image
                 src={previewSrc}
                 alt="Vista previa del creativo"
@@ -565,8 +579,8 @@ function CampaignFormBody({
               />
             </div>
           ) : (
-            <div className="flex h-20 items-center justify-center gap-2 rounded-lg border border-dashed border-border text-xs text-muted-foreground">
-              <ImageIcon className="size-4" aria-hidden="true" />
+            <div className="flex h-24 items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-card/60 text-xs text-muted-foreground">
+              <AppIcon name="image" size="sm" />
               <span>Sin imagen cargada</span>
             </div>
           )}
@@ -655,6 +669,7 @@ function CampaignFormBody({
               type="number"
               min={0}
               step="0.01"
+              className="font-mono tabular-nums"
               disabled={isPending}
               aria-invalid={Boolean(errors.agreed_price)}
               {...register("agreed_price", { valueAsNumber: true })}
@@ -691,6 +706,7 @@ function CampaignFormBody({
               min={1}
               max={100}
               step={1}
+              className="font-mono tabular-nums"
               disabled={isPending}
               aria-invalid={Boolean(errors.priority_weight)}
               {...register("priority_weight", { valueAsNumber: true })}
@@ -703,13 +719,14 @@ function CampaignFormBody({
           </div>
         </div>
 
-        {/* Fechas y estado */}
+        {/* Fechas */}
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label htmlFor="campaign-starts">Fecha de inicio</Label>
             <Input
               id="campaign-starts"
               type="date"
+              className="font-mono tabular-nums"
               disabled={isPending}
               aria-invalid={Boolean(errors.starts_at)}
               {...register("starts_at")}
@@ -726,6 +743,7 @@ function CampaignFormBody({
             <Input
               id="campaign-expires"
               type="date"
+              className="font-mono tabular-nums"
               disabled={isPending}
               aria-invalid={Boolean(errors.expires_at)}
               {...register("expires_at")}
@@ -738,17 +756,19 @@ function CampaignFormBody({
           </div>
         </div>
 
-        {/* Segmentación: aplicaciones y localidades */}
-        <div className="space-y-3 rounded-lg border border-border p-3">
+        {/* Segmentación */}
+        <div className="space-y-3 rounded-xl border border-border bg-secondary/25 p-3.5">
           <div className="space-y-2">
-            <p className="text-sm font-medium">Aplicaciones destino</p>
+            <p className="text-sm font-semibold text-foreground">
+              Aplicaciones destino
+            </p>
             <div className="grid gap-2 sm:grid-cols-3">
               {apps.map((app) => {
                 const checked = targetAppIds.includes(app.id);
                 return (
                   <label
                     key={app.id}
-                    className="flex cursor-pointer items-center gap-2 rounded-md border border-border bg-background px-2.5 py-2 text-xs"
+                    className="flex cursor-pointer items-center gap-2 rounded-lg border border-border bg-card px-2.5 py-2 text-xs transition-colors hover:border-primary/40"
                   >
                     <Checkbox
                       checked={checked}
@@ -757,7 +777,9 @@ function CampaignFormBody({
                         toggleTargetApp(app.id, Boolean(value))
                       }
                     />
-                    <span className="truncate font-medium">{app.name}</span>
+                    <span className="truncate font-medium text-foreground">
+                      {app.name}
+                    </span>
                   </label>
                 );
               })}
@@ -768,15 +790,19 @@ function CampaignFormBody({
               </p>
             ) : null}
             {exceedsMaxApps && selectedPackage ? (
-              <Alert>
-                <AlertTriangle className="size-4 text-primary" />
-                <AlertDescription className="text-xs">
+              <div className="flex items-start gap-2.5 rounded-lg border border-[color-mix(in_srgb,var(--aurora-warning)_40%,transparent)] bg-[color-mix(in_srgb,var(--aurora-warning)_12%,transparent)] px-3 py-2 text-xs text-foreground">
+                <AppIcon
+                  name="alertTriangle"
+                  size="sm"
+                  className="mt-0.5 shrink-0 text-[var(--aurora-warning)]"
+                />
+                <p>
                   Seleccionaste {targetAppIds.length} aplicaciones, pero el
                   paquete &ldquo;{selectedPackage.name}&rdquo; contempla hasta{" "}
                   {selectedPackage.max_apps}. Podés guardar igual si acordaste
                   una excepción.
-                </AlertDescription>
-              </Alert>
+                </p>
+              </div>
             ) : null}
           </div>
 
@@ -784,7 +810,7 @@ function CampaignFormBody({
             <div className="flex items-center justify-between gap-2">
               <Label
                 htmlFor="campaign-all-localities"
-                className="cursor-pointer text-sm font-medium"
+                className="cursor-pointer text-sm font-semibold text-foreground"
               >
                 Todas las localidades
               </Label>
@@ -810,7 +836,7 @@ function CampaignFormBody({
                   return (
                     <label
                       key={loc.id}
-                      className="flex cursor-pointer items-center gap-2 rounded-md border border-border bg-background px-2.5 py-2 text-xs"
+                      className="flex cursor-pointer items-center gap-2 rounded-lg border border-border bg-card px-2.5 py-2 text-xs transition-colors hover:border-primary/40"
                     >
                       <Checkbox
                         checked={checked}
@@ -819,7 +845,9 @@ function CampaignFormBody({
                           toggleTargetLocality(loc.id, Boolean(value))
                         }
                       />
-                      <span className="truncate">{loc.name}</span>
+                      <span className="truncate text-foreground">
+                        {loc.name}
+                      </span>
                     </label>
                   );
                 })}
@@ -839,10 +867,11 @@ function CampaignFormBody({
           </div>
         </div>
 
-        <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
+        {/* Activa */}
+        <div className="flex items-center justify-between rounded-xl border border-border bg-card px-3.5 py-2.5">
           <Label
             htmlFor="campaign-is-active"
-            className="cursor-pointer text-sm font-medium"
+            className="cursor-pointer text-sm font-semibold text-foreground"
           >
             Campaña activa
           </Label>
@@ -856,30 +885,28 @@ function CampaignFormBody({
           />
         </div>
 
-        <DialogFooter>
-          <Button
+        {/* Footer */}
+        <div className="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-end">
+          <AuroraButton
             type="button"
-            variant="outline"
+            variant="secondary"
             disabled={isPending || isUploading}
             onClick={onClose}
           >
             Cancelar
-          </Button>
-          <Button type="submit" disabled={isPending || isUploading}>
-            {isPending ? (
-              <>
-                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                Guardando
-              </>
-            ) : isEditing ? (
-              "Guardar cambios"
-            ) : (
-              "Crear campaña"
-            )}
-          </Button>
-        </DialogFooter>
+          </AuroraButton>
+          <AuroraButton
+            type="submit"
+            variant="primary"
+            loading={isPending}
+            loadingText="Guardando"
+            disabled={isUploading}
+          >
+            {isEditing ? "Guardar cambios" : "Crear campaña"}
+          </AuroraButton>
+        </div>
       </form>
-    </>
+    </div>
   );
 }
 
@@ -896,32 +923,29 @@ export function CampaignFormDialog({
   const isEditing = Boolean(editingCampaign);
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>
-            {isEditing ? "Editar campaña" : "Crear campaña"}
-          </DialogTitle>
-          <DialogDescription>
-            {isEditing
-              ? "Actualizá creativo, fechas, precio y segmentación en core.ad_campaigns."
-              : "Configurá una campaña multi-aplicación y su creativo WebP en core_public."}
-          </DialogDescription>
-        </DialogHeader>
-
-        {open ? (
-          <CampaignFormBody
-            key={editingCampaign?.id ?? "create"}
-            editingCampaign={editingCampaign}
-            advertisers={advertisers}
-            packages={packages}
-            apps={apps}
-            localities={localities}
-            onClose={() => onOpenChange(false)}
-            onSuccess={onSuccess}
-          />
-        ) : null}
-      </DialogContent>
-    </Dialog>
+    <Modal
+      open={open}
+      onOpenChange={onOpenChange}
+      size="lg"
+      title={isEditing ? "Editar campaña" : "Crear campaña"}
+      description={
+        isEditing
+          ? "Actualizá creativo, fechas, precio y segmentación en core.ad_campaigns."
+          : "Configurá una campaña multi-aplicación y su creativo WebP en core_public."
+      }
+    >
+      {open ? (
+        <CampaignFormBody
+          key={editingCampaign?.id ?? "create"}
+          editingCampaign={editingCampaign}
+          advertisers={advertisers}
+          packages={packages}
+          apps={apps}
+          localities={localities}
+          onClose={() => onOpenChange(false)}
+          onSuccess={onSuccess}
+        />
+      ) : null}
+    </Modal>
   );
 }

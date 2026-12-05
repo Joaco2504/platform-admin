@@ -3,17 +3,13 @@
 import * as React from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { AlertCircle, Loader2 } from "lucide-react";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { AuroraButton } from "@/components/aurora/button";
+import { ErrorState } from "@/components/aurora/error-state";
+import { Modal } from "@/components/aurora/modal";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  notifyError,
+  notifySuccess,
+} from "@/components/aurora/toast-notification";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -39,12 +35,12 @@ import type {
 } from "@/modules/core/ads-types";
 import type { CoreLocality } from "@/modules/core/types";
 
-interface AdvertiserFormDialogProps {
+export interface AdvertiserFormDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   editingAdvertiser: CoreAdvertiser | null;
   localities: CoreLocality[];
-  onSuccess: (message: string) => void;
+  onSuccess?: (message: string) => void;
 }
 
 function buildDefaults(advertiser: CoreAdvertiser | null): AdvertiserFormValues {
@@ -79,7 +75,7 @@ function AdvertiserFormBody({
   editingAdvertiser: CoreAdvertiser | null;
   localities: CoreLocality[];
   onClose: () => void;
-  onSuccess: (message: string) => void;
+  onSuccess?: (message: string) => void;
 }) {
   const isEditing = Boolean(editingAdvertiser);
   const [serverError, setServerError] = React.useState<string | null>(null);
@@ -110,21 +106,26 @@ function AdvertiserFormBody({
 
       if (!result.ok) {
         setServerError(result.error);
+        notifyError("No se pudo guardar el anunciante", {
+          description: result.error,
+        });
         return;
       }
 
-      onSuccess(result.message);
+      notifySuccess(result.message);
+      onSuccess?.(result.message);
       onClose();
     });
   }
 
   return (
-    <>
+    <div className="space-y-4">
       {serverError ? (
-        <Alert variant="destructive">
-          <AlertCircle className="size-4" />
-          <AlertDescription>{serverError}</AlertDescription>
-        </Alert>
+        <ErrorState
+          compact
+          title="Error al guardar"
+          description={serverError}
+        />
       ) : null}
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
@@ -255,30 +256,26 @@ function AdvertiserFormBody({
           ) : null}
         </div>
 
-        <DialogFooter>
-          <Button
+        <div className="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-end">
+          <AuroraButton
             type="button"
-            variant="outline"
+            variant="secondary"
             disabled={isPending}
             onClick={onClose}
           >
             Cancelar
-          </Button>
-          <Button type="submit" disabled={isPending}>
-            {isPending ? (
-              <>
-                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                Guardando
-              </>
-            ) : isEditing ? (
-              "Guardar cambios"
-            ) : (
-              "Crear anunciante"
-            )}
-          </Button>
-        </DialogFooter>
+          </AuroraButton>
+          <AuroraButton
+            type="submit"
+            variant="primary"
+            loading={isPending}
+            loadingText="Guardando"
+          >
+            {isEditing ? "Guardar cambios" : "Crear anunciante"}
+          </AuroraButton>
+        </div>
       </form>
-    </>
+    </div>
   );
 }
 
@@ -292,29 +289,26 @@ export function AdvertiserFormDialog({
   const isEditing = Boolean(editingAdvertiser);
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>
-            {isEditing ? "Editar anunciante" : "Crear anunciante"}
-          </DialogTitle>
-          <DialogDescription>
-            {isEditing
-              ? "Actualizá los datos comerciales y de cobro en core.advertisers."
-              : "Registrá un comercio anunciante en core.advertisers."}
-          </DialogDescription>
-        </DialogHeader>
-
-        {open ? (
-          <AdvertiserFormBody
-            key={editingAdvertiser?.id ?? "create"}
-            editingAdvertiser={editingAdvertiser}
-            localities={localities}
-            onClose={() => onOpenChange(false)}
-            onSuccess={onSuccess}
-          />
-        ) : null}
-      </DialogContent>
-    </Dialog>
+    <Modal
+      open={open}
+      onOpenChange={onOpenChange}
+      size="md"
+      title={isEditing ? "Editar anunciante" : "Crear anunciante"}
+      description={
+        isEditing
+          ? "Actualizá los datos comerciales y de cobro en core.advertisers."
+          : "Registrá un comercio anunciante en core.advertisers."
+      }
+    >
+      {open ? (
+        <AdvertiserFormBody
+          key={editingAdvertiser?.id ?? "create"}
+          editingAdvertiser={editingAdvertiser}
+          localities={localities}
+          onClose={() => onOpenChange(false)}
+          onSuccess={onSuccess}
+        />
+      ) : null}
+    </Modal>
   );
 }

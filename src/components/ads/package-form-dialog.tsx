@@ -3,17 +3,13 @@
 import * as React from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { AlertCircle, Loader2 } from "lucide-react";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { AuroraButton } from "@/components/aurora/button";
+import { ErrorState } from "@/components/aurora/error-state";
+import { Modal } from "@/components/aurora/modal";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  notifyError,
+  notifySuccess,
+} from "@/components/aurora/toast-notification";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -35,11 +31,11 @@ import {
 import type { CoreAdPackage } from "@/modules/core/ads-types";
 import { slugifyIdentifier } from "@/modules/core/formatters";
 
-interface PackageFormDialogProps {
+export interface PackageFormDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   editingPackage: CoreAdPackage | null;
-  onSuccess: (message: string) => void;
+  onSuccess?: (message: string) => void;
 }
 
 function buildDefaults(pkg: CoreAdPackage | null): AdPackageFormValues {
@@ -72,7 +68,7 @@ function PackageFormBody({
 }: {
   editingPackage: CoreAdPackage | null;
   onClose: () => void;
-  onSuccess: (message: string) => void;
+  onSuccess?: (message: string) => void;
 }) {
   const isEditing = Boolean(editingPackage);
   const [slugTouched, setSlugTouched] = React.useState(isEditing);
@@ -103,21 +99,26 @@ function PackageFormBody({
 
       if (!result.ok) {
         setServerError(result.error);
+        notifyError("No se pudo guardar el paquete", {
+          description: result.error,
+        });
         return;
       }
 
-      onSuccess(result.message);
+      notifySuccess(result.message);
+      onSuccess?.(result.message);
       onClose();
     });
   }
 
   return (
-    <>
+    <div className="space-y-4">
       {serverError ? (
-        <Alert variant="destructive">
-          <AlertCircle className="size-4" />
-          <AlertDescription>{serverError}</AlertDescription>
-        </Alert>
+        <ErrorState
+          compact
+          title="Error al guardar"
+          description={serverError}
+        />
       ) : null}
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
@@ -196,6 +197,7 @@ function PackageFormBody({
               min={1}
               max={50}
               step={1}
+              className="font-mono tabular-nums"
               disabled={isPending}
               aria-invalid={Boolean(errors.max_apps)}
               {...register("max_apps", { valueAsNumber: true })}
@@ -214,6 +216,7 @@ function PackageFormBody({
               type="number"
               min={0}
               step="0.01"
+              className="font-mono tabular-nums"
               disabled={isPending}
               aria-invalid={Boolean(errors.suggested_price_usd)}
               {...register("suggested_price_usd", { valueAsNumber: true })}
@@ -233,6 +236,7 @@ function PackageFormBody({
               min={1}
               max={100}
               step={1}
+              className="font-mono tabular-nums"
               disabled={isPending}
               aria-invalid={Boolean(errors.priority_weight)}
               {...register("priority_weight", { valueAsNumber: true })}
@@ -266,30 +270,26 @@ function PackageFormBody({
           </Select>
         </div>
 
-        <DialogFooter>
-          <Button
+        <div className="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-end">
+          <AuroraButton
             type="button"
-            variant="outline"
+            variant="secondary"
             disabled={isPending}
             onClick={onClose}
           >
             Cancelar
-          </Button>
-          <Button type="submit" disabled={isPending}>
-            {isPending ? (
-              <>
-                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                Guardando
-              </>
-            ) : isEditing ? (
-              "Guardar cambios"
-            ) : (
-              "Crear paquete"
-            )}
-          </Button>
-        </DialogFooter>
+          </AuroraButton>
+          <AuroraButton
+            type="submit"
+            variant="primary"
+            loading={isPending}
+            loadingText="Guardando"
+          >
+            {isEditing ? "Guardar cambios" : "Crear paquete"}
+          </AuroraButton>
+        </div>
       </form>
-    </>
+    </div>
   );
 }
 
@@ -302,28 +302,25 @@ export function PackageFormDialog({
   const isEditing = Boolean(editingPackage);
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>
-            {isEditing ? "Editar paquete" : "Crear paquete"}
-          </DialogTitle>
-          <DialogDescription>
-            {isEditing
-              ? "Actualizá tarifas sugeridas y límites en core.ad_packages."
-              : "Definí un paquete comercial en core.ad_packages."}
-          </DialogDescription>
-        </DialogHeader>
-
-        {open ? (
-          <PackageFormBody
-            key={editingPackage?.id ?? "create"}
-            editingPackage={editingPackage}
-            onClose={() => onOpenChange(false)}
-            onSuccess={onSuccess}
-          />
-        ) : null}
-      </DialogContent>
-    </Dialog>
+    <Modal
+      open={open}
+      onOpenChange={onOpenChange}
+      size="md"
+      title={isEditing ? "Editar paquete" : "Crear paquete"}
+      description={
+        isEditing
+          ? "Actualizá tarifas sugeridas y límites en core.ad_packages."
+          : "Definí un paquete comercial en core.ad_packages."
+      }
+    >
+      {open ? (
+        <PackageFormBody
+          key={editingPackage?.id ?? "create"}
+          editingPackage={editingPackage}
+          onClose={() => onOpenChange(false)}
+          onSuccess={onSuccess}
+        />
+      ) : null}
+    </Modal>
   );
 }
