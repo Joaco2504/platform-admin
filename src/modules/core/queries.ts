@@ -13,11 +13,15 @@ import type {
   CoreAppDetailData,
   CoreAppWithStats,
   CoreLocality,
+  CoreLocalityWithStats,
   CoreSyncError,
   DashboardDaysRange,
   DashboardMetrics,
+  LocalitiesAnalyticsData,
   QueryResult,
+  SyncErrorsBundle,
   SyncErrorSchemaFilter,
+  SyncErrorStateFilter,
 } from "@/modules/core/types";
 
 const MISSING_ADMIN_ENV_ERROR =
@@ -87,6 +91,10 @@ function normalizeSyncError(row: Record<string, unknown>): CoreSyncError {
         : null,
     error_message: String(row.error_message ?? ""),
     payload: row.payload ?? null,
+    resolved_at:
+      typeof row.resolved_at === "string" && row.resolved_at.trim()
+        ? row.resolved_at
+        : null,
   };
 }
 
@@ -157,6 +165,7 @@ export async function getShellLayoutData(
       admin
         .from("sync_errors")
         .select("id", { count: "exact", head: true })
+        .is("resolved_at", null)
         .gte("created_at", since24hIso),
     ]);
 
@@ -651,36 +660,304 @@ export async function getCoreLocalities(
   }
 }
 
-export async function getSyncErrors(
+export async function getLocalitiesAnalytics(
   session: SuperadminSession,
-  schemaFilter: SyncErrorSchemaFilter
-): Promise<QueryResult<CoreSyncError[]>> {
+  appId: string | null = null
+): Promise<QueryResult<LocalitiesAnalyticsData>> {
   if (!hasSupabaseAdminEnv()) {
     return { ok: false, error: MISSING_ADMIN_ENV_ERROR, code: "CONFIG_ERROR" };
   }
 
   try {
     const admin = createSupabaseAdminClient(session, "core");
-    let query = admin
+    const minDate30d = toDateInputValueAR(
+      new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString()
+    );
+
+    const activityQuery = admin
+      .from("user_activity_daily")
+      .select("user_id, locality_id")
+      .gte("activity_date", minDate30d);
+
+    const [localitiesRes, profilesRes, membershipsRes, activityRes] =
+      await Promise.all([
+        admin
+          .from("localities")
+          .select("id, name, province, country, is_active, created_at")
+          .order("name", { ascending: true }),
+        admin.from("profiles").select("id, default_locality_id"),
+        appId
+          ? admin
+              .from("app_memberships")
+              .select("user_id")
+              .eq("app_id", appId)
+          : Promise.resolve({ data: null, error: null }),
+        appId ? activityQuery.eq("app_id", appId) : activityQuery,
+      ]);
+
+    if (localitiesRes.error) {
+      return {
+        ok: false,
+        error: localitiesRes.error.message,
+        code: localitiesRes.error.code,
+      };
+    }
+
+    if (profilesRes.error) {
+      return {
+        ok: false,
+        error: profilesRes.error.message,
+        code: profilesRes.error.code,
+      };
+    }
+
+    if (membershipsRes.error) {
+      return {
+        ok: false,
+        error: membershipsRes.error.message,
+        code: membershipsRes.error.code,
+      };
+    }
+
+    const scopedUserIds = appId
+      ? new Set(
+          (Array.isArray(membershipsRes.data)
+            ? (membershipsRes.data as Record<string, unknown>[])
+            : []
+          )
+            .map((row) => String(row.user_id ?? ""))
+            .filter(Boolean)
+        )
+      : null;
+
+    const rawProfiles = Array.isArray(profilesRes.data)
+      ? (profilesRes.data as Record<string, unknown>[])
+      : [];
+
+    const scopedProfiles = scopedUserIds
+      ? rawProfiles.filter((row) => scopedUserIds.has(String(row.id ?? "")))
+      : rawProfiles;
+
+    const profileLocalityMap = new Map<string, string | null>();
+    const usersByLocality = new Map<string, number>();
+    let unidentifiedUsers = 0;
+
+    for (const row of scopedProfiles) {
+      const userId = String(row.id ?? "");
+      const locId =
+        typeof row.default_locality_id === "string" &&
+        row.default_locality_id.trim()
+          ? row.default_locality_id.trim()
+          : null;
+
+      if (userId) {
+        profileLocalityMap.set(userId, locId);
+      }
+
+      if (!locId) {
+        unidentifiedUsers += 1;
+      } else {
+        usersByLocality.set(locId, (usersByLocality.get(locId) ?? 0) + 1);
+      }
+    }
+
+    const activeUsersByLocality = new Map<string, Set<string>>();
+    if (!activityRes.error && Array.isArray(activityRes.data)) {
+      for (const row of activityRes.data as Record<string, unknown>[]) {
+        const userId = String(row.user_id ?? "");
+        if (!userId) continue;
+        if (scopedUserIds && !scopedUserIds.has(userId)) continue;
+
+        const rawLoc =
+          typeof row.locality_id === "string" && row.locality_id.trim()
+            ? row.locality_id.trim()
+            : (profileLocalityMap.get(userId) ?? null);
+
+        if (!rawLoc) continue;
+
+        let set = activeUsersByLocality.get(rawLoc);
+        if (!set) {
+          set = new Set<string>();
+          activeUsersByLocality.set(rawLoc, set);
+        }
+        set.add(userId);
+      }
+    }
+
+    const totalProfiles = scopedProfiles.length;
+    const identifiedUsers = Math.max(0, totalProfiles - unidentifiedUsers);
+    const identifiedPct =
+      totalProfiles > 0 ? (identifiedUsers / totalProfiles) * 100 : 0;
+    const unidentifiedPct =
+      totalProfiles > 0 ? (unidentifiedUsers / totalProfiles) * 100 : 0;
+
+    const rawLocalities = Array.isArray(localitiesRes.data)
+      ? (localitiesRes.data as Record<string, unknown>[])
+      : [];
+
+    const localities: CoreLocalityWithStats[] = rawLocalities.map((row) => {
+      const base = normalizeLocality(row);
+      const registeredUsers = usersByLocality.get(base.id) ?? 0;
+      const registeredPct =
+        totalProfiles > 0 ? (registeredUsers / totalProfiles) * 100 : 0;
+      const activeUsers30d = activeUsersByLocality.get(base.id)?.size ?? 0;
+
+      return {
+        ...base,
+        registered_users: registeredUsers,
+        registered_pct: registeredPct,
+        active_users_30d: activeUsers30d,
+      };
+    });
+
+    const activeLocalities = localities.filter((loc) => loc.is_active).length;
+    const inactiveLocalities = localities.length - activeLocalities;
+
+    const rankedWithUsers = [...localities]
+      .filter((loc) => loc.registered_users > 0)
+      .sort((a, b) => {
+        if (b.registered_users !== a.registered_users) {
+          return b.registered_users - a.registered_users;
+        }
+        return a.name.localeCompare(b.name, "es-AR");
+      });
+
+    const top = rankedWithUsers[0] ?? null;
+    const leaderLocality = top
+      ? {
+          id: top.id,
+          name: top.name,
+          users: top.registered_users,
+          pct: top.registered_pct,
+        }
+      : null;
+
+    return {
+      ok: true,
+      data: {
+        localities,
+        totalLocalities: localities.length,
+        activeLocalities,
+        inactiveLocalities,
+        totalProfiles,
+        identifiedUsers,
+        identifiedPct,
+        unidentifiedUsers,
+        unidentifiedPct,
+        leaderLocality,
+      },
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      error:
+        err instanceof Error
+          ? err.message
+          : "No se pudo consultar la analítica de core.localities.",
+    };
+  }
+}
+
+export async function getSyncErrorsBundle(
+  session: SuperadminSession,
+  filters: {
+    schemaFilter: SyncErrorSchemaFilter;
+    stateFilter: SyncErrorStateFilter;
+  }
+): Promise<QueryResult<SyncErrorsBundle>> {
+  if (!hasSupabaseAdminEnv()) {
+    return { ok: false, error: MISSING_ADMIN_ENV_ERROR, code: "CONFIG_ERROR" };
+  }
+
+  try {
+    const admin = createSupabaseAdminClient(session, "core");
+
+    let filteredQuery = admin
       .from("sync_errors")
       .select(
-        "id, created_at, source_schema, source_table, record_id, error_message, payload"
+        "id, created_at, source_schema, source_table, record_id, error_message, payload, resolved_at"
       )
       .order("created_at", { ascending: false })
       .limit(100);
 
-    if (schemaFilter !== "all") {
-      query = query.eq("source_schema", schemaFilter);
+    if (filters.schemaFilter !== "all") {
+      filteredQuery = filteredQuery.eq("source_schema", filters.schemaFilter);
+    }
+    if (filters.stateFilter === "pending") {
+      filteredQuery = filteredQuery.is("resolved_at", null);
+    } else if (filters.stateFilter === "resolved") {
+      filteredQuery = filteredQuery.not("resolved_at", "is", null);
     }
 
-    const { data, error } = await query;
+    const [statsRes, rowsRes] = await Promise.all([
+      admin
+        .from("sync_errors")
+        .select("created_at, source_schema, resolved_at")
+        .order("created_at", { ascending: false }),
+      filteredQuery,
+    ]);
 
-    if (error) {
-      return { ok: false, error: error.message, code: error.code };
+    if (statsRes.error) {
+      return {
+        ok: false,
+        error: statsRes.error.message,
+        code: statsRes.error.code,
+      };
     }
 
-    const rows = Array.isArray(data) ? (data as Record<string, unknown>[]) : [];
-    return { ok: true, data: rows.map(normalizeSyncError) };
+    if (rowsRes.error) {
+      return {
+        ok: false,
+        error: rowsRes.error.message,
+        code: rowsRes.error.code,
+      };
+    }
+
+    const allRows = Array.isArray(statsRes.data)
+      ? (statsRes.data as Record<string, unknown>[])
+      : [];
+
+    let pendingCount = 0;
+    let resolvedCount = 0;
+    const schemasSet = new Set<string>();
+
+    for (const row of allRows) {
+      const schema = String(row.source_schema ?? "").trim();
+      if (schema) {
+        schemasSet.add(schema);
+      }
+      if (typeof row.resolved_at === "string" && row.resolved_at.trim()) {
+        resolvedCount += 1;
+      } else {
+        pendingCount += 1;
+      }
+    }
+
+    const lastCreatedAt =
+      allRows.length > 0 && typeof allRows[0].created_at === "string"
+        ? allRows[0].created_at
+        : null;
+
+    const affectedSchemas = Array.from(schemasSet).sort();
+
+    const filteredRows = Array.isArray(rowsRes.data)
+      ? (rowsRes.data as Record<string, unknown>[])
+      : [];
+
+    return {
+      ok: true,
+      data: {
+        errors: filteredRows.map(normalizeSyncError),
+        stats: {
+          totalCount: allRows.length,
+          pendingCount,
+          resolvedCount,
+          lastCreatedAt,
+          affectedSchemasCount: affectedSchemas.length,
+          affectedSchemas,
+        },
+      },
+    };
   } catch (err) {
     return {
       ok: false,
@@ -690,4 +967,18 @@ export async function getSyncErrors(
           : "No se pudo consultar core.sync_errors.",
     };
   }
+}
+
+export async function getSyncErrors(
+  session: SuperadminSession,
+  schemaFilter: SyncErrorSchemaFilter
+): Promise<QueryResult<CoreSyncError[]>> {
+  const result = await getSyncErrorsBundle(session, {
+    schemaFilter,
+    stateFilter: "all",
+  });
+  if (!result.ok) {
+    return result;
+  }
+  return { ok: true, data: result.data.errors };
 }

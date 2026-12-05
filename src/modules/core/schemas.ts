@@ -149,6 +149,11 @@ export const deleteSyncErrorSchema = z.object({
   id: z.string().trim().min(1, "Falta el identificador del error."),
 });
 
+export const toggleSyncErrorResolvedSchema = z.object({
+  id: z.string().trim().min(1, "Falta el identificador del error."),
+  resolved: z.boolean(),
+});
+
 export const setUserStatusSchema = z
   .object({
     p_user_id: z

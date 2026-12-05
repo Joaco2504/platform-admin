@@ -21,6 +21,8 @@ export type SyncErrorSchemaFilter =
   | "taxiya"
   | "core";
 
+export type SyncErrorStateFilter = "all" | "pending" | "resolved";
+
 export interface AppSelectorOption {
   id: string;
   name: string;
@@ -75,6 +77,30 @@ export interface CoreLocality {
   created_at: string;
 }
 
+export interface CoreLocalityWithStats extends CoreLocality {
+  registered_users: number;
+  registered_pct: number;
+  active_users_30d: number;
+}
+
+export interface LocalitiesAnalyticsData {
+  localities: CoreLocalityWithStats[];
+  totalLocalities: number;
+  activeLocalities: number;
+  inactiveLocalities: number;
+  totalProfiles: number;
+  identifiedUsers: number;
+  identifiedPct: number;
+  unidentifiedUsers: number;
+  unidentifiedPct: number;
+  leaderLocality: {
+    id: string;
+    name: string;
+    users: number;
+    pct: number;
+  } | null;
+}
+
 export interface CoreSyncError {
   id: string;
   created_at: string;
@@ -83,6 +109,21 @@ export interface CoreSyncError {
   record_id: string | null;
   error_message: string;
   payload: unknown;
+  resolved_at: string | null;
+}
+
+export interface SyncErrorsStats {
+  totalCount: number;
+  pendingCount: number;
+  resolvedCount: number;
+  lastCreatedAt: string | null;
+  affectedSchemasCount: number;
+  affectedSchemas: string[];
+}
+
+export interface SyncErrorsBundle {
+  errors: CoreSyncError[];
+  stats: SyncErrorsStats;
 }
 
 export interface DashboardAds30d {

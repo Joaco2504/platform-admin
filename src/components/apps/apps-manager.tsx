@@ -791,6 +791,67 @@ export function AppsManager({ apps }: AppsManagerProps) {
             columns={columns}
             getRowId={(row) => row.id}
             caption="Listado de aplicaciones en core.apps"
+            renderMobileCard={(app) => (
+              <div className="space-y-3 rounded-xl border border-border bg-card p-4 shadow-[var(--aurora-shadow-xs)]">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 space-y-1">
+                    <Link
+                      href={`/aplicaciones/${encodeURIComponent(app.id)}`}
+                      className="block truncate font-semibold text-foreground hover:text-primary"
+                    >
+                      {app.name}
+                    </Link>
+                    <p className="font-mono text-xs text-muted-foreground">
+                      {app.id} · v{app.min_version}
+                    </p>
+                  </div>
+                  {renderAppStatusBadge(app.status)}
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 rounded-lg bg-secondary/45 p-2.5 text-xs">
+                  <div>
+                    <p className="text-[11px] text-muted-foreground">
+                      Registrados
+                    </p>
+                    <p className="font-mono font-semibold tabular-nums text-foreground">
+                      {formatIntegerAR(app.registered_users)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[11px] text-muted-foreground">
+                      Activos (30d)
+                    </p>
+                    <p className="font-mono font-semibold tabular-nums text-foreground">
+                      {formatIntegerAR(app.active_users_30d)}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/80 pt-3">
+                  <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
+                    Act. {formatDateTimeAR(app.updated_at)}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <Link href={`/aplicaciones/${encodeURIComponent(app.id)}`}>
+                      <AuroraButton variant="secondary" size="sm" leftIcon="eye">
+                        Ver detalle
+                      </AuroraButton>
+                    </Link>
+                    <AuroraButton
+                      variant="secondary"
+                      size="sm"
+                      leftIcon="edit"
+                      onClick={() => {
+                        setEditingApp(app);
+                        setDialogOpen(true);
+                      }}
+                    >
+                      Editar
+                    </AuroraButton>
+                  </div>
+                </div>
+              </div>
+            )}
           />
 
           {filteredAndSortedApps.length > PAGE_SIZE ? (

@@ -5,55 +5,11 @@ import type {
   GlobalUserStatus,
   MembershipStatus,
   SyncErrorSchemaFilter,
+  SyncErrorStateFilter,
   UserGlobalFilter,
   UserMembershipStatusFilter,
   UserTierFilter,
 } from "@/modules/core/types";
-
-export interface SidebarNavItem {
-  href: string;
-  label: string;
-  iconName:
-    | "layout-dashboard"
-    | "app-window"
-    | "users"
-    | "megaphone"
-    | "map-pin"
-    | "alert-triangle";
-}
-
-export const SIDEBAR_NAV_ITEMS: SidebarNavItem[] = [
-  {
-    href: "/",
-    label: "Resumen",
-    iconName: "layout-dashboard",
-  },
-  {
-    href: "/aplicaciones",
-    label: "Aplicaciones",
-    iconName: "app-window",
-  },
-  {
-    href: "/usuarios",
-    label: "Usuarios",
-    iconName: "users",
-  },
-  {
-    href: "/publicidad",
-    label: "Publicidad",
-    iconName: "megaphone",
-  },
-  {
-    href: "/localidades",
-    label: "Localidades",
-    iconName: "map-pin",
-  },
-  {
-    href: "/errores-sincronizacion",
-    label: "Errores de sincronización",
-    iconName: "alert-triangle",
-  },
-];
 
 export const USERS_PAGE_SIZE = 25;
 
@@ -142,6 +98,15 @@ export const SYNC_ERROR_SCHEMA_OPTIONS: {
   { value: "core", label: "core" },
 ];
 
+export const SYNC_ERROR_STATE_OPTIONS: {
+  value: SyncErrorStateFilter;
+  label: string;
+}[] = [
+  { value: "all", label: "Todos" },
+  { value: "pending", label: "Pendientes" },
+  { value: "resolved", label: "Resueltos" },
+];
+
 export function parseDashboardDays(
   value: string | null | undefined
 ): DashboardDaysRange {
@@ -173,6 +138,15 @@ export function parseSyncErrorSchemaFilter(
     value === "taxiya" ||
     value === "core"
   ) {
+    return value;
+  }
+  return "all";
+}
+
+export function parseSyncErrorStateFilter(
+  value: string | null | undefined
+): SyncErrorStateFilter {
+  if (value === "pending" || value === "resolved") {
     return value;
   }
   return "all";

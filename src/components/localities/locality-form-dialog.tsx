@@ -3,17 +3,13 @@
 import * as React from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { AlertCircle, Loader2 } from "lucide-react";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { AuroraButton } from "@/components/aurora/button";
+import { ErrorState } from "@/components/aurora/error-state";
+import { Modal } from "@/components/aurora/modal";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  notifyError,
+  notifySuccess,
+} from "@/components/aurora/toast-notification";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -34,11 +30,11 @@ import {
 } from "@/modules/core/schemas";
 import type { CoreLocality } from "@/modules/core/types";
 
-interface LocalityFormDialogProps {
+export interface LocalityFormDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   editingLocality: CoreLocality | null;
-  onSuccess: (message: string) => void;
+  onSuccess?: (message: string) => void;
 }
 
 function buildDefaults(locality: CoreLocality | null): LocalityFormValues {
@@ -67,7 +63,7 @@ function LocalityFormBody({
 }: {
   editingLocality: CoreLocality | null;
   onClose: () => void;
-  onSuccess: (message: string) => void;
+  onSuccess?: (message: string) => void;
 }) {
   const isEditing = Boolean(editingLocality);
   const [slugTouched, setSlugTouched] = React.useState(isEditing);
@@ -98,21 +94,26 @@ function LocalityFormBody({
 
       if (!result.ok) {
         setServerError(result.error);
+        notifyError("No se pudo guardar la localidad", {
+          description: result.error,
+        });
         return;
       }
 
-      onSuccess(result.message);
+      notifySuccess(result.message);
+      onSuccess?.(result.message);
       onClose();
     });
   }
 
   return (
-    <>
+    <div className="space-y-4">
       {serverError ? (
-        <Alert variant="destructive">
-          <AlertCircle className="size-4" />
-          <AlertDescription>{serverError}</AlertDescription>
-        </Alert>
+        <ErrorState
+          compact
+          title="Error al guardar"
+          description={serverError}
+        />
       ) : null}
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
@@ -156,7 +157,7 @@ function LocalityFormBody({
             />
             <p className="text-xs text-muted-foreground">
               {isEditing
-                ? "Solo lectura para preservar referencias."
+                ? "Solo lectura para preservar referencias históricas."
                 : "Se sugiere desde el nombre; podés editarlo."}
             </p>
             {errors.id ? (
@@ -187,6 +188,7 @@ function LocalityFormBody({
             <Input
               id="locality-country"
               placeholder="AR"
+              className="font-mono uppercase"
               disabled={isPending}
               aria-invalid={Boolean(errors.country)}
               {...register("country")}
@@ -222,30 +224,26 @@ function LocalityFormBody({
           </Select>
         </div>
 
-        <DialogFooter>
-          <Button
+        <div className="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-end">
+          <AuroraButton
             type="button"
-            variant="outline"
+            variant="secondary"
             disabled={isPending}
             onClick={onClose}
           >
             Cancelar
-          </Button>
-          <Button type="submit" disabled={isPending}>
-            {isPending ? (
-              <>
-                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                Guardando
-              </>
-            ) : isEditing ? (
-              "Guardar cambios"
-            ) : (
-              "Crear localidad"
-            )}
-          </Button>
-        </DialogFooter>
+          </AuroraButton>
+          <AuroraButton
+            type="submit"
+            variant="primary"
+            loading={isPending}
+            loadingText="Guardando"
+          >
+            {isEditing ? "Guardar cambios" : "Crear localidad"}
+          </AuroraButton>
+        </div>
       </form>
-    </>
+    </div>
   );
 }
 
@@ -258,28 +256,25 @@ export function LocalityFormDialog({
   const isEditing = Boolean(editingLocality);
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>
-            {isEditing ? "Editar localidad" : "Crear localidad"}
-          </DialogTitle>
-          <DialogDescription>
-            {isEditing
-              ? "Actualizá los datos territoriales en core.localities."
-              : "Agregá una localidad habilitada para usuarios y campañas."}
-          </DialogDescription>
-        </DialogHeader>
-
-        {open ? (
-          <LocalityFormBody
-            key={editingLocality?.id ?? "create"}
-            editingLocality={editingLocality}
-            onClose={() => onOpenChange(false)}
-            onSuccess={onSuccess}
-          />
-        ) : null}
-      </DialogContent>
-    </Dialog>
+    <Modal
+      open={open}
+      onOpenChange={onOpenChange}
+      size="md"
+      title={isEditing ? "Editar localidad" : "Crear localidad"}
+      description={
+        isEditing
+          ? "Actualizá los datos territoriales en core.localities."
+          : "Agregá una localidad habilitada para usuarios y campañas."
+      }
+    >
+      {open ? (
+        <LocalityFormBody
+          key={editingLocality?.id ?? "create"}
+          editingLocality={editingLocality}
+          onClose={() => onOpenChange(false)}
+          onSuccess={onSuccess}
+        />
+      ) : null}
+    </Modal>
   );
 }

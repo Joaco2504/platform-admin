@@ -119,7 +119,7 @@ Panel web maestro para administrar usuarios, publicidad multi-aplicación, métr
   - Ruta local: `.agents/skills/supabase-postgres-best-practices`
 
 ## Dependencias instaladas (costo cero / código abierto)
-- Runtime: `next@16.5.0`, `react@19.3.1`, `react-dom@19.3.1`, `@supabase/supabase-js`, `@supabase/ssr`, `echarts@6.1.0`, `recharts` (temporal hasta limpieza en Fase R5), `@tanstack/react-table` (v9 `useTable` + `tableFeatures`), `zod`, `react-hook-form`, `@hookform/resolvers`, `sonner@2.0.8`, `@flaticon/flaticon-uicons@3.3.1`, `lucide-react` (temporal durante migración R1–R5), `@fontsource-variable/manrope`, `@fontsource-variable/inter`, `@fontsource-variable/jetbrains-mono`, `browser-image-compression`, `next-themes`, `server-only`, `@base-ui/react`, `class-variance-authority`, `cn`.
+- Runtime: `next@16.5.0`, `react@19.3.1`, `react-dom@19.3.1`, `@supabase/supabase-js`, `@supabase/ssr`, `echarts@6.1.0` (único motor de gráficos tras desinstalar `recharts`), `@tanstack/react-table` (v9 `useTable` + `tableFeatures`), `zod`, `react-hook-form`, `@hookform/resolvers`, `sonner@2.0.8`, `@flaticon/flaticon-uicons@3.3.1`, `lucide-react` (restringido exclusivamente a 5 primitivos base generados por shadcn en `src/components/ui/{checkbox,dialog,dropdown-menu,select,sheet}.tsx`; 0 imports en páginas ni componentes propios), `@fontsource-variable/manrope`, `@fontsource-variable/inter`, `@fontsource-variable/jetbrains-mono`, `browser-image-compression`, `next-themes`, `server-only`, `@base-ui/react`, `class-variance-authority`, `cn`.
 - UI (`shadcn/ui`, estilo `base-nova`): `alert`, `alert-dialog`, `badge`, `button`, `card`, `checkbox`, `dialog`, `dropdown-menu`, `input`, `label`, `popover`, `select`, `separator`, `sheet`, `switch`, `table`, `textarea`.
 
 ## Estructura y decisiones implementadas
@@ -241,18 +241,34 @@ Panel web maestro para administrar usuarios, publicidad multi-aplicación, métr
 - **Limpieza de imports en R4:** 0 imports de `lucide-react` y 0 imports de `recharts` en `/aplicaciones/**`, `/publicidad/**`, `src/components/apps/*` y `src/components/ads/*` (`recharts` permanece en `package.json` hasta la limpieza final de Fase R5).
 - **Íconos agregados a `src/lib/design/icons.ts` (total 72 verificados en `rounded.css`):** `grid`, `list`, `play`, `pause`, `stop` (`fi-rr-stop-circle`), `power`, `flag`.
 
+### Fase R5 (completada el 2026-12-05 — cierre del rediseño Aurora Analytics)
+- **Rediseño analítico de Localidades (`/localidades`):**
+  - `getLocalitiesAnalytics(session, appId)` en `src/modules/core/queries.ts`: cruza `core.localities`, `core.profiles` (filtrado por `?app=` vía `core.app_memberships` cuando está activo) y `core.user_activity_daily` (últimos 30 días) para calcular totales, usuarios registrados y porcentaje por localidad, activos 30d, localidad líder y perfiles sin identificar (`default_locality_id IS NULL`).
+  - `src/app/(protected)/localidades/page.tsx`, `src/components/localities/{localities-manager,localities-ranking-chart,locality-form-dialog}.tsx`: encabezado en `Manrope ExtraBold` con alcance activo, `RefreshButton` y `Nueva localidad`; 4 `MetricCard` con `CountUp` (`Total de localidades`, `Usuarios con localidad`, `Localidad líder`, `Sin identificar`); ranking territorial horizontal en Apache ECharts (`ChartCard` + `<EChart />` con barras redondeadas `[0, 8, 8, 0]`, etiquetas `JetBrains Mono` y tooltip claro/oscuro); buscador/filtros/ordenamiento; tabla en `DataTable` + `Pagination` + `renderMobileCard` con barra proporcional por localidad, `StatusBadge`, baja lógica con `ConfirmationDialog` y modal `LocalityFormDialog` sobre `Modal` + `sonner`.
+- **Rediseño operativo de Errores de sincronización (`/errores-sincronizacion`):**
+  - Columna `resolved_at timestamptz` verificada en vivo en `core.sync_errors`.
+  - `getSyncErrorsBundle(session, { schemaFilter, stateFilter })` en `src/modules/core/queries.ts` y actualización de `getShellLayoutData` para que el badge e indicador de las últimas 24 h del `AdminDrawer` cuenten únicamente errores pendientes (`resolved_at IS NULL`).
+  - Nuevas Server Actions en `src/modules/core/actions/sync-errors.ts` (protegidas con `requireSuperadminOrThrow()`, revalidando `/errores-sincronizacion` y `("/", "layout")`): `toggleSyncErrorResolvedAction` (`resolved_at = now()` o `null`) y `deleteResolvedSyncErrorsAction`, junto con `deleteSyncErrorAction` y `purgeOldSyncErrorsAction`.
+  - `src/app/(protected)/errores-sincronizacion/page.tsx` y `src/components/sync-errors/sync-errors-manager.tsx`: encabezado con acciones masivas controladas (`Eliminar resueltos` y `Limpiar anteriores a 7 días` con `ConfirmationDialog`), 5 `MetricCard` (`Errores totales`, `Pendientes`, `Resueltos`, `Último registro`, `Orígenes afectados`), búsqueda + filtros sincronizados por URL (`?schema=` y `?state=`), `DataTable` con ordenamiento, `Pagination` (20 filas/página), vista móvil, `Modal` de detalle técnico (`error_message`, metadatos, `payload` JSON con scroll horizontal y botón `Copiar detalle` con `notifySuccess`) y estado vacío positivo cuando no hay fallos.
+- **Limpieza técnica final y auditoría de las 6 secciones:**
+  - Desinstalado `recharts` (`npm uninstall recharts`); 0 referencias en `src/` y `package.json`.
+  - 0 imports de `lucide-react` en páginas (`src/app/`) y componentes propios; permanece instalado únicamente por los 5 primitivos base de `shadcn/ui` en `src/components/ui/{checkbox,dialog,dropdown-menu,select,sheet}.tsx`.
+  - Eliminados archivos y constantes huérfanos heredados (`src/components/core/phase-placeholder.tsx`, `src/components/users/user-status-badges.tsx` y `SIDEBAR_NAV_ITEMS` en `src/modules/core/constants.ts`).
+  - Verificadas las 72 clases `fi-rr-*` de `src/lib/design/icons.ts` contra `@flaticon/flaticon-uicons/css/regular/rounded.css` (`0` faltantes), agregada tarjeta móvil `renderMobileCard` a `apps-manager.tsx` (cobertura responsive 100% en todas las tablas) y auditada toda la redacción contra `.agents/guia-redaccion-interfaz-anti-ia.md`.
+- **Rutas listas para producción (100% Aurora Analytics):** `/login`, `/`, `/aplicaciones`, `/aplicaciones/[id]`, `/usuarios`, `/usuarios/[id]`, `/publicidad`, `/localidades`, `/errores-sincronizacion` y `/api/ads/upload`.
+
 ## Hoja de ruta por fases
 - Fase 0 (completada el 2026-12-05): base del proyecto, skills, documentación en `.agents`, autenticación de superadmin y layout protegido.
 - Fase 1 (completada el 2026-12-05): métricas globales, selector dinámico de aplicaciones, gestión de aplicaciones, localidades y visor de `sync_errors`.
 - Fase 2 (completada el 2026-12-05): listado global de usuarios, ficha de detalle, suspensiones/baneos y administración de suscripciones con protección anti-autobloqueo.
 - Fase 3 (completada el 2026-12-05): publicidad multi-aplicación, paquetes, anunciantes, campañas con compresión WebP menor a 80 KB en `core_public` y reportes para WhatsApp.
 - Fase 3.5 (completada el 2026-12-05): refinamiento visual con `impeccable`, rediseño de gráficos en `/` y `/publicidad`, búsqueda en tiempo real y edición rápida en línea de nombres y membresías en `/usuarios`.
-- **Plan de rediseño Aurora Analytics (Fases R0 a R5):**
+- **Plan de rediseño Aurora Analytics (Fases R0 a R5 — COMPLETADO el 2026-12-05):**
   - Fase R0 (completada el 2026-12-05): fundación de tokens Aurora Analytics, fuentes Fontsource locales, iconografía Flaticon `regular-rounded`, primitivas livianas de React Bits y motor modular Apache ECharts.
   - Fase R1 (completada el 2026-12-05): eliminación de sidebar fija, `AdminDrawer` con estado real del sistema y atribución Flaticon, barra superior y `/login` rediseñados, `sonner` global y biblioteca completa en `src/components/aurora/`.
   - Fase R2 (completada el 2026-12-05): rediseño integral de Resumen (`/`) con `MetricCard`, `CountUp`, sparkline DAU, bloque de publicidad 30d, evolución diaria y dona de planes en Apache ECharts, y desgloses de versiones/localidades.
   - Fase R3 (completada el 2026-12-05): rediseño integral de Usuarios (`/usuarios` y `/usuarios/[id]`) sobre `DataTable` en 5 columnas, buscador/filtros Aurora, edición rápida en línea, popovers/modales de membresía, `ConfirmationDialog` y notificaciones `sonner`.
   - Fase R4 (completada el 2026-12-05): rediseño de Aplicaciones (`/aplicaciones` y detalle `/aplicaciones/[id]`) con métricas reales enriquecidas y rediseño integral de Publicidad (`/publicidad`) con gráfico de doble eje Y en Apache ECharts, `finishCampaignAction` y pestañas sobre `DataTable`/`Modal`/`sonner`.
-  - Fase R5: rediseño de `/localidades` y `/errores-sincronizacion`, auditoría final y desinstalación de `recharts` / limpieza de `lucide-react`.
+  - Fase R5 (completada el 2026-12-05): rediseño analítico de `/localidades` con ranking horizontal Apache ECharts, rediseño operativo de `/errores-sincronizacion` aprovechando `resolved_at`, desinstalación de `recharts`, limpieza de huérfanos y auditoría integral de las 6 secciones.
 - Fase 4: módulos específicos de TaxiYa, Karrito y notificaciones push FCM.
 - Fase 5: 14 días de operación en paralelo y baja de los paneles individuales anteriores.
