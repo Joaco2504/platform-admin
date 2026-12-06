@@ -3,7 +3,6 @@ import { AppIcon } from "@/components/aurora/app-icon";
 import { ErrorState } from "@/components/aurora/error-state";
 import { LoadingState } from "@/components/aurora/loading-state";
 import { RefreshButton } from "@/components/core/refresh-button";
-import { UsersMetricsStrip } from "@/components/users/users-metrics-strip";
 import { UsersWorkspace } from "@/components/users/users-workspace";
 import { requireSuperadmin } from "@/lib/auth/require-superadmin";
 import {
@@ -82,14 +81,9 @@ async function UsuariosContent({
     page: parsePositivePage(params.page),
   };
 
-  const hasActiveFilters =
-    Boolean(filters.q) ||
-    filters.global !== "all" ||
-    filters.status !== "all" ||
-    filters.tier !== "all" ||
-    filters.cross;
-
-  const listRes = await getUsersList(session, filters);
+  const listRes = await getUsersList(session, filters, {
+    preloadedApps: apps,
+  });
   const referenceNowMs = Date.parse(session.verifiedAt);
 
   return (
@@ -126,22 +120,13 @@ async function UsuariosContent({
           action={<RefreshButton label="Reintentar" />}
         />
       ) : (
-        <>
-          <UsersMetricsStrip
-            totalCount={listRes.data.totalCount}
-            bannedCount={listRes.data.bannedCount}
-            crossAppCount={listRes.data.crossAppCount}
-          />
-
-          <UsersWorkspace
-            result={listRes.data}
-            filters={filters}
-            availableApps={apps}
-            currentAdminUserId={session.userId}
-            hasActiveFilters={hasActiveFilters}
-            referenceNowMs={referenceNowMs}
-          />
-        </>
+        <UsersWorkspace
+          result={listRes.data}
+          filters={filters}
+          availableApps={apps}
+          currentAdminUserId={session.userId}
+          referenceNowMs={referenceNowMs}
+        />
       )}
     </div>
   );

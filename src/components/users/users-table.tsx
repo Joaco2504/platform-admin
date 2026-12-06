@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { cn } from "cn";
 import { AppIcon } from "@/components/aurora/app-icon";
 import { AuroraButton } from "@/components/aurora/button";
@@ -140,6 +140,7 @@ interface UsersTableProps {
   hasActiveFilters: boolean;
   activeAppId: string | null;
   referenceNowMs: number;
+  onPageChange: (page: number) => void;
   onClearAllFilters: () => void;
 }
 
@@ -150,11 +151,10 @@ export function UsersTable({
   hasActiveFilters,
   activeAppId,
   referenceNowMs,
+  onPageChange,
   onClearAllFilters,
 }: UsersTableProps) {
   const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
 
   const [editingUserId, setEditingUserId] = React.useState<string | null>(null);
   const [assignTarget, setAssignTarget] = React.useState<AssignTarget | null>(
@@ -176,16 +176,9 @@ export function UsersTable({
     [activeAppId]
   );
 
-  function goToPage(nextPage: number) {
-    const params = new URLSearchParams(searchParams.toString());
-    if (nextPage <= 1) {
-      params.delete("page");
-    } else {
-      params.set("page", String(nextPage));
-    }
-    const query = params.toString();
-    router.push(query ? `${pathname}?${query}` : pathname);
-  }
+  const handleDataMutated = React.useCallback(() => {
+    router.refresh();
+  }, [router]);
 
   function confirmSuspend() {
     if (!pendingSuspend) return;
@@ -200,6 +193,7 @@ export function UsersTable({
 
       if (actionResult.ok) {
         notifySuccess(actionResult.message);
+        router.refresh();
       } else {
         notifyError("No se pudo suspender el acceso", {
           description: actionResult.error,
@@ -223,6 +217,7 @@ export function UsersTable({
 
       if (actionResult.ok) {
         notifySuccess(actionResult.message);
+        router.refresh();
       } else {
         notifyError("No se pudo actualizar el estado global", {
           description: actionResult.error,
@@ -280,6 +275,7 @@ export function UsersTable({
                         onEditingChange={(open) =>
                           setEditingUserId(open ? user.id : null)
                         }
+                        onSuccess={handleDataMutated}
                       />
                       {user.is_superadmin ? (
                         <span className="inline-flex items-center gap-1 rounded-full border border-primary/30 bg-[color-mix(in_srgb,var(--aurora-primary)_12%,transparent)] px-2 py-0.5 text-[10px] font-semibold text-primary">
@@ -331,6 +327,7 @@ export function UsersTable({
                     membership={membership}
                     isOwnAccount={isOwnAccount}
                     onRequestSuspend={setPendingSuspend}
+                    onMutated={handleDataMutated}
                   />
                 ))}
                 {user.memberships.length === 0 ? (
@@ -530,6 +527,7 @@ export function UsersTable({
       currentAdminUserId,
       editingUserId,
       getUnassignedApps,
+      handleDataMutated,
       referenceNowMs,
       router,
     ]
@@ -604,6 +602,7 @@ export function UsersTable({
                       onEditingChange={(open) =>
                         setEditingUserId(open ? user.id : null)
                       }
+                      onSuccess={handleDataMutated}
                     />
                     <p className="truncate text-xs text-muted-foreground">
                       {user.email?.trim() || "Sin correo"}
@@ -631,6 +630,7 @@ export function UsersTable({
                     membership={membership}
                     isOwnAccount={isOwnAccount}
                     onRequestSuspend={setPendingSuspend}
+                    onMutated={handleDataMutated}
                   />
                 ))}
                 {user.memberships.length === 0 ? (
@@ -719,7 +719,7 @@ export function UsersTable({
           totalPages={result.totalPages}
           totalItems={result.totalCount}
           itemLabel={result.totalCount === 1 ? "perfil" : "perfiles"}
-          onPageChange={goToPage}
+          onPageChange={onPageChange}
         />
       ) : null}
 
@@ -734,6 +734,7 @@ export function UsersTable({
         unassignedApps={assignTarget?.unassignedApps ?? []}
         isOwnAccount={assignTarget?.isOwnAccount ?? false}
         onRequestSuspend={setPendingSuspend}
+        onMutated={handleDataMutated}
       />
 
       {/* Confirmación destructiva para suspensión de membresía */}

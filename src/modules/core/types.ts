@@ -215,7 +215,11 @@ export interface UsersListFilters {
   page: number;
 }
 
+export type UsersListMode = "client" | "server";
+
 export interface UsersListResult {
+  mode: UsersListMode;
+  allItems?: CoreUserListItem[];
   items: CoreUserListItem[];
   totalCount: number;
   bannedCount: number;

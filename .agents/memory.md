@@ -1,6 +1,6 @@
 # Memory — Estado vivo de `platform-admin`
 
-Última actualización: 2026-12-05
+Última actualización: 2026-12-06
 
 ## Propósito del proyecto
 Panel web maestro para administrar usuarios, publicidad multi-aplicación, métricas y módulos específicos de todas las aplicaciones del estudio. Reemplazará a los paneles individuales de TaxiYa y Karrito tras 14 días de operación en paralelo.
@@ -315,6 +315,13 @@ Panel web maestro para administrar usuarios, publicidad multi-aplicación, métr
 - **Interfaz operativa (`/notificaciones` y `src/components/push/*`):**
   - Orden operativo Aurora Analytics: encabezado con `RefreshButton` -> 4 `MetricCard` (`Dispositivos registrados`, `Envíos realizados`, `Entregas exitosas (30 días)`, `Tokens depurados (30 días)`) -> compositor + vista previa móvil y panel de audiencia en vivo (`ConfirmationDialog` para envíos reales, ejecución directa en simulación y alerta ámbar por credenciales faltantes) -> historial `core.push_logs` en `DataTable` con buscador, filtro por estado, `Pagination`, vista móvil y `Modal` de detalle con JSON en `JetBrains Mono` -> gráfico compacto Apache ECharts de entregas frente a fallos al final.
 - **Íconos agregados a `src/lib/design/icons.ts` (total 98 verificados en `rounded.css`, `0` faltantes):** `bell`, `send`, `flask`, `code`, `broom`, `smartphone`, `target` (y corregido `tag` a `fi-rr-tags`).
+
+### Optimización de rendimiento en `/usuarios` y autenticación de sesión (completada el 2026-12-06)
+- **Deduplicación por petición en `src/lib/auth/require-superadmin.ts`:** `verifySuperadminSession` envuelto con `cache()` de `react` para que `(protected)/layout.tsx` y las páginas hijas reutilicen la misma verificación de Supabase Auth y `core.profiles` dentro de una misma petición HTTP sin consultas repetidas.
+- **Consultas paralelizadas y modo híbrido (`src/modules/core/users-queries.ts` y `src/modules/core/users-filter.ts`):**
+  - `CLIENT_FILTER_THRESHOLD = 1000` compartido entre servidor y cliente; `getUsersList` consulta primero el conteo exacto de `core.profiles` en paralelo con catálogos livianos (`localities` y `apps`, reutilizando `preloadedApps` desde `usuarios/page.tsx`) y luego ejecuta perfiles y membresías en paralelo con `Promise.all` (sin seleccionar nunca `fcm_token`).
+  - Cuando el total de perfiles es `<= 1000` (`mode: "client"`), carga una sola vez el listado liviano completo y `UsersWorkspace` realiza en cliente a 0 ms el filtrado (`q`, estado global, estado de membresía, plan, `cross`), el recálculo de las 3 tarjetas de `UsersMetricsStrip` y la paginación de 25 filas sin llamar a `router.replace` en cada tecla, sincronizando la barra de direcciones mediante `window.history.replaceState` para preservar URLs compartibles y ejecutando `router.refresh()` tras cada mutación (`InlineNameEditor`, `MembershipQuickPopover`, `AssignMembershipModal`, suspensión y baneo/reactivación).
+  - Cuando el total supera `1000` perfiles (`mode: "server"`), mantiene automáticamente el filtrado y paginación en servidor con debounce reducido a `200 ms`.
 
 ## Hoja de ruta por fases
 - Fase 0 (completada el 2026-12-05): base del proyecto, skills, documentación en `.agents`, autenticación de superadmin y layout protegido.

@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AuroraButton } from "@/components/aurora/button";
 import { FilterSelect } from "@/components/aurora/filter-select";
 import { SearchInput } from "@/components/aurora/search-input";
@@ -15,70 +14,45 @@ import {
 import type {
   UserGlobalFilter,
   UserMembershipStatusFilter,
+  UsersListMode,
   UserTierFilter,
 } from "@/modules/core/types";
 
 interface UsersFiltersBarProps {
+  mode: UsersListMode;
   searchValue: string;
   onSearchValueChange: (value: string) => void;
+  onDebouncedSearch?: (value: string) => void;
+  isPending?: boolean;
   global: UserGlobalFilter;
+  onGlobalChange: (value: UserGlobalFilter) => void;
   status: UserMembershipStatusFilter;
+  onStatusChange: (value: UserMembershipStatusFilter) => void;
   tier: UserTierFilter;
+  onTierChange: (value: UserTierFilter) => void;
   cross: boolean;
+  onCrossChange: (checked: boolean) => void;
   hasActiveFilters: boolean;
   onClearAllFilters: () => void;
 }
 
 export function UsersFiltersBar({
+  mode,
   searchValue,
   onSearchValueChange,
+  onDebouncedSearch,
+  isPending = false,
   global,
+  onGlobalChange,
   status,
+  onStatusChange,
   tier,
+  onTierChange,
   cross,
+  onCrossChange,
   hasActiveFilters,
   onClearAllFilters,
 }: UsersFiltersBarProps) {
-  const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-  const [isPending, startTransition] = React.useTransition();
-
-  const currentUrlQ = (searchParams.get("q") ?? "").trim();
-
-  const pushUpdatedParams = React.useCallback(
-    (updates: Record<string, string | null>) => {
-      const params = new URLSearchParams(searchParams.toString());
-      params.delete("page");
-
-      for (const [key, value] of Object.entries(updates)) {
-        if (!value || value === "all") {
-          params.delete(key);
-        } else {
-          params.set(key, value);
-        }
-      }
-
-      const query = params.toString();
-      const targetUrl = query ? `${pathname}?${query}` : pathname;
-      startTransition(() => {
-        router.replace(targetUrl, { scroll: false });
-      });
-    },
-    [pathname, router, searchParams]
-  );
-
-  const handleDebouncedSearch = React.useCallback(
-    (nextValue: string) => {
-      const normalized = nextValue.trim();
-      if (normalized === currentUrlQ) {
-        return;
-      }
-      pushUpdatedParams({ q: normalized || null });
-    },
-    [currentUrlQ, pushUpdatedParams]
-  );
-
   return (
     <section
       aria-label="Buscador y filtros de usuarios"
@@ -96,9 +70,11 @@ export function UsersFiltersBar({
             id="users-search"
             value={searchValue}
             onChange={onSearchValueChange}
-            onDebouncedChange={handleDebouncedSearch}
-            debounceMs={300}
-            isLoading={isPending}
+            onDebouncedChange={
+              mode === "server" ? onDebouncedSearch : undefined
+            }
+            debounceMs={200}
+            isLoading={mode === "server" && isPending}
             placeholder="Nombre, correo o teléfono"
             autoComplete="off"
           />
@@ -114,7 +90,11 @@ export function UsersFiltersBar({
               value={global}
               options={USER_GLOBAL_FILTER_OPTIONS}
               icon="shield"
-              onValueChange={(value) => pushUpdatedParams({ global: value })}
+              onValueChange={(value) => {
+                if (value === "active" || value === "banned" || value === "all") {
+                  onGlobalChange(value);
+                }
+              }}
               className="w-full xl:w-auto"
               triggerClassName="w-full min-w-0 xl:w-36"
             />
@@ -129,7 +109,16 @@ export function UsersFiltersBar({
               value={status}
               options={USER_MEMBERSHIP_STATUS_FILTER_OPTIONS}
               icon="filter"
-              onValueChange={(value) => pushUpdatedParams({ status: value })}
+              onValueChange={(value) => {
+                if (
+                  value === "all" ||
+                  value === "active" ||
+                  value === "suspended" ||
+                  value === "pending_verification"
+                ) {
+                  onStatusChange(value);
+                }
+              }}
               className="w-full xl:w-auto"
               triggerClassName="w-full min-w-0 xl:w-40"
             />
@@ -144,7 +133,16 @@ export function UsersFiltersBar({
               value={tier}
               options={USER_TIER_FILTER_OPTIONS}
               icon="crown"
-              onValueChange={(value) => pushUpdatedParams({ tier: value })}
+              onValueChange={(value) => {
+                if (
+                  value === "all" ||
+                  value === "free" ||
+                  value === "no_ads" ||
+                  value === "premium"
+                ) {
+                  onTierChange(value);
+                }
+              }}
               className="w-full xl:w-auto"
               triggerClassName="w-full min-w-0 xl:w-40"
             />
@@ -157,9 +155,7 @@ export function UsersFiltersBar({
           <Switch
             id="filter-cross-app"
             checked={cross}
-            onCheckedChange={(checked) =>
-              pushUpdatedParams({ cross: checked ? "1" : null })
-            }
+            onCheckedChange={onCrossChange}
           />
           <Label
             htmlFor="filter-cross-app"

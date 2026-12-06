@@ -64,6 +64,7 @@ interface MembershipQuickPopoverProps {
   membership: UserMembershipSummary;
   isOwnAccount: boolean;
   onRequestSuspend: (request: SuspendRequest) => void;
+  onMutated?: () => void;
 }
 
 function MembershipPopoverBody({
@@ -73,6 +74,7 @@ function MembershipPopoverBody({
   isOwnAccount,
   onClose,
   onRequestSuspend,
+  onMutated,
 }: MembershipQuickPopoverProps & { onClose: () => void }) {
   const [tier, setTier] = React.useState<CorePlanTier>(
     membership.subscription_tier
@@ -118,6 +120,7 @@ function MembershipPopoverBody({
 
       notifySuccess(result.message);
       onClose();
+      onMutated?.();
     });
   }
 
@@ -152,6 +155,7 @@ function MembershipPopoverBody({
 
       notifySuccess(result.message);
       onClose();
+      onMutated?.();
     });
   }
 
@@ -397,6 +401,7 @@ export interface AssignMembershipModalProps {
   unassignedApps: AppSelectorOption[];
   isOwnAccount: boolean;
   onRequestSuspend: (request: SuspendRequest) => void;
+  onMutated?: () => void;
 }
 
 function AssignMembershipModalBody({
@@ -406,6 +411,7 @@ function AssignMembershipModalBody({
   isOwnAccount,
   onClose,
   onRequestSuspend,
+  onMutated,
 }: Omit<AssignMembershipModalProps, "open" | "onOpenChange"> & {
   onClose: () => void;
 }) {
@@ -444,6 +450,7 @@ function AssignMembershipModalBody({
 
       notifySuccess(result.message);
       onClose();
+      onMutated?.();
     });
   }
 
@@ -479,6 +486,7 @@ function AssignMembershipModalBody({
 
       notifySuccess(result.message);
       onClose();
+      onMutated?.();
     });
   }
 
@@ -661,6 +669,7 @@ export function AssignMembershipModal({
   unassignedApps,
   isOwnAccount,
   onRequestSuspend,
+  onMutated,
 }: AssignMembershipModalProps) {
   return (
     <Modal
@@ -679,6 +688,7 @@ export function AssignMembershipModal({
           isOwnAccount={isOwnAccount}
           onClose={() => onOpenChange(false)}
           onRequestSuspend={onRequestSuspend}
+          onMutated={onMutated}
         />
       ) : null}
     </Modal>
