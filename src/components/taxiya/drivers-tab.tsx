@@ -233,7 +233,7 @@ export function DriversTab({
                         className="size-2 rounded-full"
                         style={{
                           backgroundColor:
-                            item.company_badge_color ?? "#6657F5",
+                            item.company_badge_color ?? "#0F6E6E",
                         }}
                       />
                       <span className="max-w-36 truncate">

@@ -91,18 +91,10 @@ export function AppDetailView({ detail }: { detail: CoreAppDetailData }) {
       </div>
 
       {/* Tarjeta principal de identidad y accesos rápidos */}
-      <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--aurora-shadow-sm)]">
-        <div
-          className="flex flex-col gap-4 border-b border-border/80 px-6 py-5 lg:flex-row lg:items-center lg:justify-between"
-          style={{
-            backgroundImage:
-              "linear-gradient(90deg, color-mix(in srgb, var(--aurora-primary) 7%, var(--card)), var(--card))",
-          }}
-        >
-          <div className="flex min-w-0 items-start gap-4">
-            <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-[color-mix(in_srgb,var(--aurora-primary)_16%,transparent)] text-primary">
-              <AppIcon name="app" size="lg" />
-            </span>
+      <section className="overflow-hidden rounded-2xl border border-border bg-card">
+        <div className="flex flex-col gap-4 border-b border-border/80 bg-card px-6 py-5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex min-w-0 items-start gap-3">
+            <AppIcon name="app" size="lg" className="mt-1 shrink-0 text-primary" />
 
             <div className="min-w-0 space-y-1.5">
               <div className="flex flex-wrap items-center gap-2.5">
@@ -253,10 +245,10 @@ export function AppDetailView({ detail }: { detail: CoreAppDetailData }) {
       {/* Bloques de detalle técnico */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {/* Distribución real de membresías */}
-        <section className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--aurora-shadow-xs)]">
+        <section className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card">
           <header className="flex items-start justify-between gap-3 border-b border-border/80 px-5 py-4">
-            <div className="flex items-start gap-3">
-              <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-[color-mix(in_srgb,var(--aurora-turquoise)_14%,transparent)] text-[#0E7A65] dark:text-[#20D9C2]">
+            <div className="flex items-start gap-2.5">
+              <span className="mt-1 inline-flex shrink-0 items-center justify-center text-[#0E7A65] dark:text-[#38C99A]">
                 <AppIcon name="users" size="sm" />
               </span>
               <div>
@@ -288,13 +280,13 @@ export function AppDetailView({ detail }: { detail: CoreAppDetailData }) {
                   <p className="text-xs font-semibold text-muted-foreground">
                     Por plan
                   </p>
-                  <ul className="divide-y divide-border/75 rounded-xl border border-border">
+                  <ul className="divide-y divide-border/75 border-y border-border/80">
                     {(["free", "no_ads", "premium"] as const).map((tier) => {
                       const count = app.memberships.byPlan[tier];
                       return (
                         <li
                           key={tier}
-                          className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs"
+                          className="flex items-center justify-between gap-3 py-2.5 text-xs"
                         >
                           <PlanBadge tier={tier} />
                           <span className="font-mono tabular-nums">
@@ -315,8 +307,8 @@ export function AppDetailView({ detail }: { detail: CoreAppDetailData }) {
                   <p className="text-xs font-semibold text-muted-foreground">
                     Por estado
                   </p>
-                  <ul className="divide-y divide-border/75 rounded-xl border border-border">
-                    <li className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs">
+                  <ul className="divide-y divide-border/75 border-y border-border/80">
+                    <li className="flex items-center justify-between gap-3 py-2.5 text-xs">
                       <StatusBadge tone="success" label="Activa" />
                       <span className="font-mono tabular-nums">
                         <strong className="text-foreground">
@@ -330,7 +322,7 @@ export function AppDetailView({ detail }: { detail: CoreAppDetailData }) {
                         </span>
                       </span>
                     </li>
-                    <li className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs">
+                    <li className="flex items-center justify-between gap-3 py-2.5 text-xs">
                       <StatusBadge tone="warning" label="Pendiente" />
                       <span className="font-mono tabular-nums">
                         <strong className="text-foreground">
@@ -346,7 +338,7 @@ export function AppDetailView({ detail }: { detail: CoreAppDetailData }) {
                         </span>
                       </span>
                     </li>
-                    <li className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs">
+                    <li className="flex items-center justify-between gap-3 py-2.5 text-xs">
                       <StatusBadge tone="error" label="Suspendida" />
                       <span className="font-mono tabular-nums">
                         <strong className="text-foreground">
@@ -368,10 +360,10 @@ export function AppDetailView({ detail }: { detail: CoreAppDetailData }) {
         </section>
 
         {/* Configuración JSON y mensaje de mantenimiento */}
-        <section className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--aurora-shadow-xs)]">
+        <section className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card">
           <header className="flex items-start justify-between gap-3 border-b border-border/80 px-5 py-4">
-            <div className="flex items-start gap-3">
-              <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-[color-mix(in_srgb,var(--aurora-primary)_13%,transparent)] text-primary">
+            <div className="flex items-start gap-2.5">
+              <span className="mt-1 inline-flex shrink-0 items-center justify-center text-primary">
                 <AppIcon name="terminal" size="sm" />
               </span>
               <div>

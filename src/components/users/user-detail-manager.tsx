@@ -122,7 +122,7 @@ function MembershipCard({
         : "success";
 
   return (
-    <article className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--aurora-shadow-xs)]">
+    <article className="overflow-hidden rounded-2xl border border-border bg-card">
       {/* Encabezado de la membresía */}
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border/80 px-5 py-4">
         <div className="space-y-1">
@@ -541,15 +541,9 @@ export function UserDetailManager({
       {/* Encabezado del perfil */}
       <section
         aria-label="Resumen del perfil"
-        className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--aurora-shadow-sm)]"
+        className="overflow-hidden rounded-2xl border border-border bg-card"
       >
-        <div
-          className="flex flex-col gap-4 border-b border-border/80 px-6 py-5 sm:flex-row sm:items-start sm:justify-between"
-          style={{
-            backgroundImage:
-              "linear-gradient(90deg, color-mix(in srgb, var(--aurora-primary) 7%, var(--card)), var(--card))",
-          }}
-        >
+        <div className="flex flex-col gap-4 border-b border-border/80 bg-card px-6 py-5 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex min-w-0 items-start gap-4">
             <div
               aria-hidden="true"
@@ -718,7 +712,7 @@ export function UserDetailManager({
 
         {/* Asignar en otra aplicación */}
         {unassignedApps.length > 0 ? (
-          <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--aurora-shadow-xs)]">
+          <section className="overflow-hidden rounded-2xl border border-border bg-card">
             <div className="border-b border-border/80 px-5 py-4">
               <h3 className="flex items-center gap-2 font-display text-base font-bold text-foreground">
                 <AppIcon name="plus" size="sm" className="text-primary" />

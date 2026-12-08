@@ -117,8 +117,7 @@ export function ActivityChart({ series, days, scopeName }: ActivityChartProps) {
               borderWidth: 1,
               borderRadius: 6,
               padding: [2, 6],
-              fontFamily:
-                '"JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace',
+              fontFamily: '"IBM Plex Mono", ui-monospace, monospace',
               fontSize: 11,
             },
             data: [{ yAxis: avgValue }],
@@ -129,14 +128,14 @@ export function ActivityChart({ series, days, scopeName }: ActivityChartProps) {
       {
         offset: 0,
         color: isDark
-          ? "rgba(139, 124, 255, 0.30)"
-          : "rgba(102, 87, 245, 0.24)",
+          ? "rgba(43, 184, 168, 0.28)"
+          : "rgba(15, 110, 110, 0.22)",
       },
       {
         offset: 1,
         color: isDark
-          ? "rgba(139, 124, 255, 0.01)"
-          : "rgba(102, 87, 245, 0.01)",
+          ? "rgba(43, 184, 168, 0.01)"
+          : "rgba(15, 110, 110, 0.01)",
       },
     ]);
 
@@ -149,14 +148,14 @@ export function ActivityChart({ series, days, scopeName }: ActivityChartProps) {
         {
           offset: 0,
           color: isDark
-            ? "rgba(32, 217, 194, 0.25)"
-            : "rgba(32, 201, 167, 0.20)",
+            ? "rgba(56, 201, 154, 0.24)"
+            : "rgba(22, 152, 115, 0.18)",
         },
         {
           offset: 1,
           color: isDark
-            ? "rgba(32, 217, 194, 0.01)"
-            : "rgba(32, 201, 167, 0.01)",
+            ? "rgba(56, 201, 154, 0.01)"
+            : "rgba(22, 152, 115, 0.01)",
         },
       ]
     );
@@ -278,7 +277,7 @@ export function ActivityChart({ series, days, scopeName }: ActivityChartProps) {
                   <span style="width:8px;height:8px;border-radius:9999px;background:${dotColor};display:inline-block;"></span>
                   ${name}
                 </span>
-                <span style="font-family:'JetBrains Mono Variable','JetBrains Mono',ui-monospace,monospace;font-weight:600;font-variant-numeric:tabular-nums;color:${tokens.text};font-size:12px;">
+                <span style="font-family:'IBM Plex Mono',ui-monospace,monospace;font-weight:600;font-variant-numeric:tabular-nums;color:${tokens.text};font-size:12px;">
                   ${val}
                 </span>
               </div>`;
@@ -315,8 +314,7 @@ export function ActivityChart({ series, days, scopeName }: ActivityChartProps) {
         axisLabel: {
           color: tokens.textSecondary,
           fontSize: 11,
-          fontFamily:
-            '"JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace',
+          fontFamily: '"IBM Plex Mono", ui-monospace, monospace',
         },
         splitLine: {
           show: true,

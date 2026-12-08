@@ -180,7 +180,7 @@ export function AdminDrawer({
       returnFocusRef={returnFocusRef}
       headerContent={
         <div className="flex items-center gap-2.5">
-          <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#6657F5] text-white shadow-[0_4px_12px_-3px_rgba(102,87,245,0.5)] dark:bg-[#8B7CFF]">
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
             <AppIcon name="shieldCheck" size="md" />
           </div>
           <div className="min-w-0">
@@ -196,7 +196,7 @@ export function AdminDrawer({
       footer={
         <div className="space-y-3">
           {/* Indicador real de estado del sistema */}
-          <div className="space-y-1.5 rounded-xl border border-border bg-card p-3">
+          <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2 text-xs">
               <span className="flex items-center gap-2 font-medium text-foreground">
                 <span

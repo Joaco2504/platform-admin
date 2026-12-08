@@ -38,9 +38,9 @@ const VARIANT_CLASSES: Record<IconButtonVariant, string> = {
   ghost:
     "border border-transparent bg-transparent text-muted-foreground hover:bg-secondary hover:text-foreground",
   secondary:
-    "border border-border bg-secondary text-foreground shadow-[var(--aurora-shadow-xs)] hover:border-primary/35 hover:bg-[color-mix(in_srgb,var(--aurora-primary)_8%,var(--aurora-surface-secondary))]",
+    "border border-border bg-secondary text-foreground hover:border-primary/35 hover:bg-[color-mix(in_srgb,var(--aurora-primary)_8%,var(--aurora-surface-secondary))]",
   primary:
-    "border border-transparent bg-[#6657F5] text-white shadow-[0_2px_10px_-2px_rgba(102,87,245,0.45)] hover:brightness-110 dark:bg-[#8B7CFF] dark:text-white",
+    "border border-transparent bg-primary text-primary-foreground shadow-[var(--aurora-shadow-xs)] hover:bg-[color-mix(in_srgb,var(--primary)_88%,black)] dark:hover:bg-[color-mix(in_srgb,var(--primary)_88%,white)]",
   danger:
     "border border-transparent bg-transparent text-[var(--aurora-error)] hover:bg-[color-mix(in_srgb,var(--aurora-error)_12%,transparent)]",
 };

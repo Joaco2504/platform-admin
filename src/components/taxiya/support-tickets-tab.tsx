@@ -130,7 +130,7 @@ function TicketDetailBody({
       </div>
 
       {/* Datos del usuario */}
-      <div className="grid gap-3 rounded-xl border border-border bg-card p-4 text-xs sm:grid-cols-2">
+      <div className="grid gap-3 border-t border-border pt-4 text-xs sm:grid-cols-2">
         <div className="space-y-1">
           <p className="text-muted-foreground">Usuario</p>
           <div className="flex flex-wrap items-center gap-2">

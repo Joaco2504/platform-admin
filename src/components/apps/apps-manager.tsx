@@ -616,16 +616,14 @@ export function AppsManager({ apps }: AppsManagerProps) {
             return (
               <SpotlightSurface
                 key={app.id}
-                className="flex flex-col shadow-[var(--aurora-shadow-xs)]"
+                className="flex flex-col"
               >
                 <div className="flex h-full flex-col justify-between gap-4 p-5">
                   <div className="space-y-4">
                     {/* Encabezado tarjeta */}
                     <div className="flex items-start justify-between gap-3">
-                      <div className="flex min-w-0 items-center gap-3">
-                        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[color-mix(in_srgb,var(--aurora-primary)_14%,transparent)] text-primary">
-                          <AppIcon name="app" size="md" />
-                        </span>
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <AppIcon name="app" size="md" className="shrink-0 text-primary" />
                         <div className="min-w-0">
                           <Link
                             href={detailHref}
@@ -668,24 +666,24 @@ export function AppsManager({ apps }: AppsManagerProps) {
 
                     {/* Métricas reales de usuarios y planes */}
                     <div className="space-y-2.5">
-                      <div className="grid grid-cols-2 gap-2.5">
-                        <div className="rounded-xl border border-border/80 px-3 py-2">
-                          <p className="text-[11px] text-muted-foreground">
+                      <dl className="grid grid-cols-2 divide-x divide-border border-y border-border/80 py-2.5">
+                        <div className="pr-3">
+                          <dt className="text-[11px] text-muted-foreground">
                             Registrados
-                          </p>
-                          <p className="mt-0.5 font-display text-lg font-bold text-foreground tabular-nums">
+                          </dt>
+                          <dd className="mt-0.5 font-display text-lg font-bold text-foreground tabular-nums">
                             {formatIntegerAR(app.registered_users)}
-                          </p>
+                          </dd>
                         </div>
-                        <div className="rounded-xl border border-border/80 px-3 py-2">
-                          <p className="text-[11px] text-muted-foreground">
+                        <div className="pl-3">
+                          <dt className="text-[11px] text-muted-foreground">
                             Activos (30d)
-                          </p>
-                          <p className="mt-0.5 font-display text-lg font-bold text-[#0E7A65] tabular-nums dark:text-[#20D9C2]">
+                          </dt>
+                          <dd className="mt-0.5 font-display text-lg font-bold text-[#0E7A65] tabular-nums dark:text-[#38C99A]">
                             {formatIntegerAR(app.active_users_30d)}
-                          </p>
+                          </dd>
                         </div>
-                      </div>
+                      </dl>
 
                       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
                         <span className="font-mono tabular-nums">

@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
-import "@fontsource-variable/manrope";
-import "@fontsource-variable/inter";
-import "@fontsource-variable/jetbrains-mono";
+import "@fontsource-variable/instrument-sans";
+import "@fontsource/ibm-plex-mono/400.css";
+import "@fontsource/ibm-plex-mono/500.css";
+import "@fontsource/ibm-plex-mono/600.css";
 import "@flaticon/flaticon-uicons/css/regular/rounded.css";
 import { AuroraToaster } from "@/components/aurora/toast-notification";
 import { AuroraTooltipProvider } from "@/components/aurora/tooltip";

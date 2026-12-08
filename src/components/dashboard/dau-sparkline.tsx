@@ -23,11 +23,11 @@ export function DauSparkline({ points }: DauSparklineProps) {
       ? AURORA_CHART_PALETTE.dark.primary
       : AURORA_CHART_PALETTE.light.primary;
     const gradientTop = isDark
-      ? "rgba(139, 124, 255, 0.34)"
-      : "rgba(102, 87, 245, 0.28)";
+      ? "rgba(43, 184, 168, 0.30)"
+      : "rgba(15, 110, 110, 0.24)";
     const gradientBottom = isDark
-      ? "rgba(139, 124, 255, 0.02)"
-      : "rgba(102, 87, 245, 0.02)";
+      ? "rgba(43, 184, 168, 0.02)"
+      : "rgba(15, 110, 110, 0.02)";
 
     return {
       tooltip: { show: false },

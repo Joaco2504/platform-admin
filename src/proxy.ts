@@ -42,8 +42,11 @@ export async function proxy(request: NextRequest) {
 
     const isLoginRoute = request.nextUrl.pathname.startsWith("/login");
     const isApiRoute = request.nextUrl.pathname.startsWith("/api/");
+    const isLandingRoute =
+      request.nextUrl.pathname === "/landing" ||
+      request.nextUrl.pathname.startsWith("/landing/");
 
-    if (!user && !isLoginRoute && !isApiRoute) {
+    if (!user && !isLoginRoute && !isApiRoute && !isLandingRoute) {
       const loginUrl = request.nextUrl.clone();
       loginUrl.pathname = "/login";
       return NextResponse.redirect(loginUrl);

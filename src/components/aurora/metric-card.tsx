@@ -16,17 +16,12 @@ export type MetricCardAccent =
   | "error";
 
 const ACCENT_ICON_CLASSES: Record<MetricCardAccent, string> = {
-  primary:
-    "bg-[color-mix(in_srgb,var(--aurora-primary)_13%,transparent)] text-primary",
-  turquoise:
-    "bg-[color-mix(in_srgb,var(--aurora-turquoise)_14%,transparent)] text-[#0E7A65] dark:text-[#20D9C2]",
-  amber:
-    "bg-[color-mix(in_srgb,var(--aurora-amber)_16%,transparent)] text-[#9F5504] dark:text-[#FFB454]",
-  info: "bg-[color-mix(in_srgb,var(--aurora-info)_14%,transparent)] text-[#1267A8] dark:text-[#38A9F5]",
-  success:
-    "bg-[color-mix(in_srgb,var(--aurora-success)_14%,transparent)] text-[#0E7A56] dark:text-[#32D6A2]",
-  error:
-    "bg-[color-mix(in_srgb,var(--aurora-error)_14%,transparent)] text-[#B83248] dark:text-[#FF7185]",
+  primary: "text-primary",
+  turquoise: "text-[#0E7A65] dark:text-[#38C99A]",
+  amber: "text-[#9F5504] dark:text-[#E8A44A]",
+  info: "text-[#1267A8] dark:text-[#5BA9E0]",
+  success: "text-[#0E7A56] dark:text-[#34C38F]",
+  error: "text-[#B83248] dark:text-[#F06D7E]",
 };
 
 export interface MetricCardProps {
@@ -82,7 +77,7 @@ export function MetricCard({
         {icon ? (
           <span
             className={cn(
-              "flex size-8 shrink-0 items-center justify-center rounded-lg",
+              "inline-flex shrink-0 items-center justify-center pt-0.5",
               ACCENT_ICON_CLASSES[accent]
             )}
           >
@@ -167,7 +162,7 @@ export function MetricCard({
     return (
       <div
         className={cn(
-          "rounded-xl border border-border bg-card shadow-[var(--aurora-shadow-xs)]",
+          "rounded-xl border border-border bg-card",
           className
         )}
       >
@@ -177,9 +172,7 @@ export function MetricCard({
   }
 
   return (
-    <SpotlightSurface
-      className={cn("shadow-[var(--aurora-shadow-xs)]", className)}
-    >
+    <SpotlightSurface className={className}>
       {content}
     </SpotlightSurface>
   );

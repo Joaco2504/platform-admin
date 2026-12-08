@@ -6,7 +6,11 @@ import { IconButton } from "@/components/aurora/icon-button";
 
 const emptySubscribe = () => () => {};
 
-export function ThemeToggle() {
+export interface ThemeToggleProps {
+  className?: string;
+}
+
+export function ThemeToggle({ className }: ThemeToggleProps) {
   const { resolvedTheme, setTheme } = useTheme();
   const mounted = React.useSyncExternalStore(
     emptySubscribe,
@@ -24,6 +28,7 @@ export function ThemeToggle() {
       size="md"
       label={label}
       tooltip={label}
+      className={className}
       onClick={() => setTheme(isDark ? "light" : "dark")}
     />
   );

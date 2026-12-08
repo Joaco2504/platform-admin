@@ -56,7 +56,7 @@ export function UsersFiltersBar({
   return (
     <section
       aria-label="Buscador y filtros de usuarios"
-      className="space-y-4 rounded-2xl border border-border bg-card p-4 shadow-[var(--aurora-shadow-xs)] sm:p-5"
+      className="space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-5"
     >
       <div className="flex flex-col gap-3.5 xl:flex-row xl:items-end xl:justify-between">
         <div className="w-full space-y-1.5 xl:max-w-sm">

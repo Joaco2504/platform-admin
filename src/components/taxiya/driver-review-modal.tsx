@@ -413,7 +413,7 @@ function DriverReviewBody({
       </div>
 
       {/* Documentación privada y foto del vehículo */}
-      <div className="space-y-3 rounded-xl border border-border bg-secondary/25 p-4">
+      <div className="space-y-3 border-t border-border pt-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <p className="text-sm font-semibold text-foreground">

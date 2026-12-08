@@ -23,12 +23,14 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        "flex w-full flex-col items-center justify-center rounded-xl border border-dashed border-border bg-secondary/45 text-center",
-        compact ? "gap-2 px-4 py-6" : "gap-3 px-6 py-10",
+        "flex w-full flex-col items-center justify-center text-center",
+        compact
+          ? "gap-2 px-4 py-8"
+          : "gap-3 rounded-xl border border-dashed border-border bg-secondary/35 px-6 py-10",
         className
       )}
     >
-      <div className="flex size-10 items-center justify-center rounded-xl border border-border bg-card text-muted-foreground shadow-[var(--aurora-shadow-xs)]">
+      <div className="flex size-9 items-center justify-center text-muted-foreground">
         <AppIcon name={icon} size="lg" />
       </div>
       <div className="max-w-md space-y-1">

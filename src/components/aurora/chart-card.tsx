@@ -7,13 +7,10 @@ import type { AppIconName } from "@/lib/design/icons";
 export type ChartCardIconAccent = "primary" | "turquoise" | "amber" | "info";
 
 const ICON_ACCENT_CLASSES: Record<ChartCardIconAccent, string> = {
-  primary:
-    "bg-[color-mix(in_srgb,var(--aurora-primary)_13%,transparent)] text-primary",
-  turquoise:
-    "bg-[color-mix(in_srgb,var(--aurora-turquoise)_14%,transparent)] text-[#0E7A65] dark:text-[#20D9C2]",
-  amber:
-    "bg-[color-mix(in_srgb,var(--aurora-amber)_16%,transparent)] text-[#9F5504] dark:text-[#FFB454]",
-  info: "bg-[color-mix(in_srgb,var(--aurora-info)_14%,transparent)] text-[#1267A8] dark:text-[#38A9F5]",
+  primary: "text-primary",
+  turquoise: "text-[#0E7A65] dark:text-[#38C99A]",
+  amber: "text-[#9F5504] dark:text-[#E8A44A]",
+  info: "text-[#1267A8] dark:text-[#5BA9E0]",
 };
 
 export interface ChartCardProps {
@@ -54,16 +51,16 @@ export function ChartCard({
   return (
     <section
       className={cn(
-        "flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-[var(--aurora-shadow-xs)]",
+        "flex flex-col overflow-hidden rounded-xl border border-border bg-card",
         className
       )}
     >
       <header className="flex flex-wrap items-start justify-between gap-3 border-b border-border/80 px-5 py-4">
-        <div className="flex min-w-0 items-start gap-3">
+        <div className="flex min-w-0 items-start gap-2.5">
           {icon ? (
             <span
               className={cn(
-                "mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg",
+                "mt-1 inline-flex shrink-0 items-center justify-center",
                 ICON_ACCENT_CLASSES[iconAccent]
               )}
             >

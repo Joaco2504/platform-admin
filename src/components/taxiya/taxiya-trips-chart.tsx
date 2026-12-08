@@ -72,8 +72,7 @@ export function TaxiyaTripsChart({
       ? AURORA_CHART_PALETTE.dark
       : AURORA_CHART_PALETTE.light;
 
-    const monoFont =
-      '"JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace';
+    const monoFont = '"IBM Plex Mono", ui-monospace, monospace';
 
     const labels = series.map((point) =>
       formatDayMonthShortAR(point.trip_date)
@@ -151,8 +150,8 @@ export function TaxiyaTripsChart({
           type: "shadow",
           shadowStyle: {
             color: isDark
-              ? "rgba(139, 124, 255, 0.08)"
-              : "rgba(102, 87, 245, 0.06)",
+              ? "rgba(43, 184, 168, 0.08)"
+              : "rgba(15, 110, 110, 0.06)",
           },
         },
         backgroundColor: tokens.surface,

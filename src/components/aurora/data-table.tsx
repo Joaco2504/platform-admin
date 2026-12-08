@@ -115,7 +115,7 @@ export function DataTable<TData extends RowData>({
 
       <div
         className={cn(
-          "w-full overflow-hidden rounded-xl border border-border bg-card shadow-[var(--aurora-shadow-xs)]",
+          "w-full overflow-hidden rounded-xl border border-border bg-card",
           renderMobileCard && "hidden md:block"
         )}
       >

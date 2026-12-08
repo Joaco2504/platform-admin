@@ -77,8 +77,7 @@ export function KarritoAnalyticsSection({
       ? AURORA_CHART_PALETTE.dark
       : AURORA_CHART_PALETTE.light;
 
-    const monoFont =
-      '"JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace';
+    const monoFont = '"IBM Plex Mono", ui-monospace, monospace';
 
     const labels = topCategories.map((item) => item.category);
     const maxCount = Math.max(...topCategories.map((item) => item.count), 1);
@@ -107,8 +106,8 @@ export function KarritoAnalyticsSection({
           type: "shadow",
           shadowStyle: {
             color: isDark
-              ? "rgba(139, 124, 255, 0.08)"
-              : "rgba(102, 87, 245, 0.06)",
+              ? "rgba(43, 184, 168, 0.08)"
+              : "rgba(15, 110, 110, 0.06)",
           },
         },
         backgroundColor: tokens.surface,
@@ -209,8 +208,7 @@ export function KarritoAnalyticsSection({
       ? AURORA_CHART_PALETTE.dark
       : AURORA_CHART_PALETTE.light;
 
-    const monoFont =
-      '"JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace';
+    const monoFont = '"IBM Plex Mono", ui-monospace, monospace';
 
     const shortLabels = listsDailySeries.map((point) =>
       formatDayMonthShortAR(point.activity_date)
@@ -222,14 +220,14 @@ export function KarritoAnalyticsSection({
       {
         offset: 0,
         color: isDark
-          ? "rgba(32, 217, 194, 0.26)"
-          : "rgba(32, 201, 167, 0.20)",
+          ? "rgba(56, 201, 154, 0.24)"
+          : "rgba(22, 152, 115, 0.18)",
       },
       {
         offset: 1,
         color: isDark
-          ? "rgba(32, 217, 194, 0.01)"
-          : "rgba(32, 201, 167, 0.01)",
+          ? "rgba(56, 201, 154, 0.01)"
+          : "rgba(22, 152, 115, 0.01)",
       },
     ]);
 
@@ -260,8 +258,8 @@ export function KarritoAnalyticsSection({
           type: "shadow",
           shadowStyle: {
             color: isDark
-              ? "rgba(139, 124, 255, 0.08)"
-              : "rgba(102, 87, 245, 0.06)",
+              ? "rgba(43, 184, 168, 0.08)"
+              : "rgba(15, 110, 110, 0.06)",
           },
         },
         backgroundColor: tokens.surface,

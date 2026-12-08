@@ -348,7 +348,7 @@ export async function getTaxiyaPageData(
         locality_id: locId,
         locality_name: localityNameMap.get(locId) ?? "Sin localidad",
         name: String(row.name ?? ""),
-        badge_color: String(row.badge_color ?? "#6657F5"),
+        badge_color: String(row.badge_color ?? "#0F6E6E"),
         logo_url:
           typeof row.logo_url === "string" && row.logo_url.trim()
             ? row.logo_url.trim()

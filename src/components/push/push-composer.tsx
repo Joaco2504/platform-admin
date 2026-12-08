@@ -333,7 +333,7 @@ export function PushComposer({
       {/* Columna izquierda: Compositor + vista previa móvil */}
       <form
         onSubmit={handlePrimarySubmit}
-        className="flex flex-col gap-5 rounded-2xl border border-border bg-card p-5 shadow-[var(--aurora-shadow-xs)]"
+        className="flex flex-col gap-5 rounded-2xl border border-border bg-card p-5"
       >
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border/80 pb-4">
           <div className="flex items-start gap-3">
@@ -445,7 +445,7 @@ export function PushComposer({
         {/* Interruptor de preferencia promocional TaxiYa */}
         <div
           className={cn(
-            "flex items-center justify-between gap-4 rounded-xl border border-border bg-secondary/35 px-3.5 py-3",
+            "flex items-center justify-between gap-4 border-t border-border/75 pt-4",
             !includesTaxiya && "opacity-65"
           )}
         >
@@ -537,12 +537,12 @@ export function PushComposer({
           </div>
 
           {/* Bloque desplegable para payload data JSON */}
-          <div className="rounded-xl border border-border bg-secondary/25">
+          <div className="border-t border-border/75 pt-2">
             <button
               type="button"
               onClick={() => setShowDataEditor((prev) => !prev)}
               aria-expanded={showDataEditor}
-              className="flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left text-xs font-semibold text-foreground transition-colors hover:bg-secondary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex w-full items-center justify-between gap-3 rounded-lg px-1 py-2 text-left text-xs font-semibold text-foreground transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <span className="flex items-center gap-2">
                 <AppIcon
@@ -565,7 +565,7 @@ export function PushComposer({
             </button>
 
             {showDataEditor ? (
-              <div className="space-y-2 border-t border-border/80 px-3.5 py-3">
+              <div className="space-y-2 pt-2">
                 <Textarea
                   id="push-data-json"
                   value={dataJson}
@@ -593,42 +593,40 @@ export function PushComposer({
         </div>
 
         {/* Vista previa tipo notificación móvil */}
-        <div className="space-y-2">
+        <div className="space-y-2 border-t border-border/75 pt-4">
           <p className="text-xs font-semibold text-muted-foreground">
             Vista previa en dispositivo móvil
           </p>
-          <div className="rounded-2xl border border-border bg-secondary/45 p-3.5">
-            <div className="mx-auto max-w-md rounded-2xl border border-border bg-card p-3.5 shadow-[var(--aurora-shadow-sm)]">
-              <div className="flex items-start gap-3">
-                <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[color-mix(in_srgb,var(--aurora-primary)_14%,transparent)] text-primary">
-                  <AppIcon name="bell" size="sm" />
+          <div className="mx-auto max-w-md rounded-xl border border-border bg-secondary/40 p-3.5">
+            <div className="flex items-start gap-3">
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[color-mix(in_srgb,var(--aurora-primary)_14%,transparent)] text-primary">
+                <AppIcon name="bell" size="sm" />
+              </div>
+              <div className="min-w-0 flex-1 space-y-1">
+                <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+                  <span className="truncate font-semibold text-foreground/85">
+                    {previewAppName}
+                  </span>
+                  <span className="shrink-0">ahora</span>
                 </div>
-                <div className="min-w-0 flex-1 space-y-1">
-                  <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
-                    <span className="truncate font-semibold text-foreground/85">
-                      {previewAppName}
-                    </span>
-                    <span className="shrink-0">ahora</span>
-                  </div>
-                  <p className="truncate text-sm font-bold text-foreground">
-                    {title.trim() || "Título de la notificación"}
-                  </p>
-                  <p className="line-clamp-3 text-xs leading-relaxed text-muted-foreground">
-                    {body.trim() ||
-                      "El texto del mensaje aparecerá acá tal como lo verá el usuario en la barra de notificaciones."}
-                  </p>
-                  {dataKeysCount > 0 ? (
-                    <div className="pt-1">
-                      <span className="inline-flex items-center gap-1 rounded-md border border-border bg-secondary/70 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
-                        <AppIcon name="code" size="xs" />
-                        <span>
-                          +{dataKeysCount}{" "}
-                          {dataKeysCount === 1 ? "dato extra" : "datos extra"}
-                        </span>
+                <p className="truncate text-sm font-bold text-foreground">
+                  {title.trim() || "Título de la notificación"}
+                </p>
+                <p className="line-clamp-3 text-xs leading-relaxed text-muted-foreground">
+                  {body.trim() ||
+                    "El texto del mensaje aparecerá acá tal como lo verá el usuario en la barra de notificaciones."}
+                </p>
+                {dataKeysCount > 0 ? (
+                  <div className="pt-1">
+                    <span className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+                      <AppIcon name="code" size="xs" />
+                      <span>
+                        +{dataKeysCount}{" "}
+                        {dataKeysCount === 1 ? "dato extra" : "datos extra"}
                       </span>
-                    </div>
-                  ) : null}
-                </div>
+                    </span>
+                  </div>
+                ) : null}
               </div>
             </div>
           </div>
@@ -636,7 +634,7 @@ export function PushComposer({
 
         {/* Interruptor modo simulación y botón de envío */}
         <div className="flex flex-col gap-4 border-t border-border/80 pt-4">
-          <div className="flex items-center justify-between gap-4 rounded-xl border border-border bg-secondary/35 px-3.5 py-3">
+          <div className="flex items-center justify-between gap-4 py-1">
             <div className="space-y-0.5">
               <Label
                 htmlFor="push-dry-run"
@@ -688,11 +686,11 @@ export function PushComposer({
       {/* Columna derecha: Panel de audiencia en vivo */}
       <aside
         aria-label="Audiencia en vivo"
-        className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5 shadow-[var(--aurora-shadow-xs)]"
+        className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5"
       >
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border/80 pb-4">
-          <div className="flex items-start gap-3">
-            <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl bg-[color-mix(in_srgb,var(--aurora-turquoise)_14%,transparent)] text-[#0E7A65] dark:text-[#20D9C2]">
+          <div className="flex items-start gap-2.5">
+            <span className="mt-1 inline-flex shrink-0 items-center justify-center text-[#0E7A65] dark:text-[#38C99A]">
               <AppIcon name="target" size="sm" />
             </span>
             <div className="space-y-0.5">
@@ -727,28 +725,28 @@ export function PushComposer({
         </div>
 
         {/* Resumen numérico */}
-        <div className="grid grid-cols-2 gap-3">
-          <div className="rounded-xl border border-border bg-secondary/35 p-3.5">
-            <p className="text-xs font-medium text-muted-foreground">
+        <dl className="grid grid-cols-2 divide-x divide-border border-b border-border pb-4">
+          <div className="pr-4">
+            <dt className="text-xs font-medium text-muted-foreground">
               Dispositivos alcanzados
-            </p>
-            <p className="mt-1 font-display text-2xl font-bold text-foreground tabular-nums">
+            </dt>
+            <dd className="mt-1 font-display text-2xl font-bold text-foreground tabular-nums">
               {formatIntegerAR(audience.totalDevices)}
-            </p>
+            </dd>
           </div>
 
-          <div className="rounded-xl border border-border bg-secondary/35 p-3.5">
-            <p className="text-xs font-medium text-muted-foreground">
+          <div className="pl-4">
+            <dt className="text-xs font-medium text-muted-foreground">
               Usuarios únicos
-            </p>
-            <p className="mt-1 font-display text-2xl font-bold text-foreground tabular-nums">
+            </dt>
+            <dd className="mt-1 font-display text-2xl font-bold text-foreground tabular-nums">
               {formatIntegerAR(audience.uniqueUsers)}
-            </p>
+            </dd>
           </div>
-        </div>
+        </dl>
 
         {audience.excludedByTaxiyaPromoCount > 0 ? (
-          <div className="flex items-start gap-2.5 rounded-xl border border-border bg-secondary/30 px-3.5 py-2.5 text-xs text-muted-foreground">
+          <div className="flex items-start gap-2.5 text-xs text-muted-foreground">
             <AppIcon
               name="info"
               size="sm"
@@ -829,11 +827,11 @@ export function PushComposer({
             </span>
           </div>
 
-          <div className="space-y-2">
+          <div className="divide-y divide-border/75 border-y border-border/80">
             {audience.breakdown.map((item) => (
               <div
                 key={item.appId}
-                className="flex flex-col gap-2 rounded-xl border border-border bg-background/60 p-3 sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="min-w-0 space-y-1.5">
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -876,7 +874,7 @@ export function PushComposer({
         </div>
 
         {audience.totalDevices === 0 ? (
-          <div className="mt-auto rounded-xl border border-dashed border-border bg-secondary/25 p-3.5 text-xs leading-relaxed text-muted-foreground">
+          <div className="mt-auto border-t border-border/80 pt-3 text-xs leading-relaxed text-muted-foreground">
             Todavía no hay tokens registrados en{" "}
             <code className="font-mono text-[11px]">core.device_tokens</code>{" "}
             para este segmento. Cuando los dispositivos sincronicen su token

@@ -98,7 +98,7 @@ export function Pagination({
                 className={cn(
                   "inline-flex size-8 cursor-pointer items-center justify-center rounded-lg font-mono text-xs font-semibold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
                   entry === safePage
-                    ? "bg-[#6657F5] text-white shadow-[0_2px_8px_-2px_rgba(102,87,245,0.45)] dark:bg-[#8B7CFF]"
+                    ? "bg-primary text-primary-foreground"
                     : "border border-transparent text-muted-foreground hover:border-border hover:bg-secondary hover:text-foreground"
                 )}
               >

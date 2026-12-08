@@ -232,7 +232,7 @@ export function PushHistoryTable({ logs }: PushHistoryTableProps) {
   return (
     <section
       aria-label="Historial de envíos push"
-      className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5 shadow-[var(--aurora-shadow-xs)]"
+      className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5"
     >
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="space-y-0.5">
@@ -431,40 +431,40 @@ export function PushHistoryTable({ logs }: PushHistoryTableProps) {
               </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <div className="rounded-xl border border-border bg-secondary/35 p-3">
-                <p className="text-[11px] font-medium text-muted-foreground">
+            <dl className="grid grid-cols-2 divide-y divide-border border-y border-border py-2 sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+              <div className="py-1.5 sm:pr-3">
+                <dt className="text-[11px] font-medium text-muted-foreground">
                   Objetivo
-                </p>
-                <p className="mt-1 font-mono text-lg font-bold text-foreground tabular-nums">
+                </dt>
+                <dd className="mt-1 font-mono text-lg font-bold text-foreground tabular-nums">
                   {formatIntegerAR(selectedLog.targeted_tokens)}
-                </p>
+                </dd>
               </div>
-              <div className="rounded-xl border border-border bg-secondary/35 p-3">
-                <p className="text-[11px] font-medium text-muted-foreground">
+              <div className="py-1.5 sm:px-3">
+                <dt className="text-[11px] font-medium text-muted-foreground">
                   Entregados
-                </p>
-                <p className="mt-1 font-mono text-lg font-bold text-[#0E7A65] tabular-nums dark:text-[#20D9C2]">
+                </dt>
+                <dd className="mt-1 font-mono text-lg font-bold text-[#0E7A65] tabular-nums dark:text-[#38C99A]">
                   {formatIntegerAR(selectedLog.sent_count)}
-                </p>
+                </dd>
               </div>
-              <div className="rounded-xl border border-border bg-secondary/35 p-3">
-                <p className="text-[11px] font-medium text-muted-foreground">
+              <div className="py-1.5 sm:px-3">
+                <dt className="text-[11px] font-medium text-muted-foreground">
                   Fallidos
-                </p>
-                <p className="mt-1 font-mono text-lg font-bold text-[#B83248] tabular-nums dark:text-[#FF8A9B]">
+                </dt>
+                <dd className="mt-1 font-mono text-lg font-bold text-[#B83248] tabular-nums dark:text-[#F06D7E]">
                   {formatIntegerAR(selectedLog.failed_count)}
-                </p>
+                </dd>
               </div>
-              <div className="rounded-xl border border-border bg-secondary/35 p-3">
-                <p className="text-[11px] font-medium text-muted-foreground">
+              <div className="py-1.5 sm:pl-3">
+                <dt className="text-[11px] font-medium text-muted-foreground">
                   Depurados
-                </p>
-                <p className="mt-1 font-mono text-lg font-bold text-[#9F5504] tabular-nums dark:text-[#FFB454]">
+                </dt>
+                <dd className="mt-1 font-mono text-lg font-bold text-[#9F5504] tabular-nums dark:text-[#E8A44A]">
                   {formatIntegerAR(selectedLog.pruned_tokens)}
-                </p>
+                </dd>
               </div>
-            </div>
+            </dl>
 
             <div className="space-y-1.5">
               <p className="text-xs font-semibold text-foreground">

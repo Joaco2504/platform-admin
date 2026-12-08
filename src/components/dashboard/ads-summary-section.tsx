@@ -78,16 +78,10 @@ export function AdsSummarySection({ ads, appId }: AdsSummarySectionProps) {
     <FadeContent>
       <section
         aria-label="Publicidad en los últimos 30 días"
-        className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--aurora-shadow-sm)]"
+        className="overflow-hidden rounded-2xl border border-border bg-card"
       >
-        {/* Cabecera destacada con tinte suave Aurora */}
-        <div
-          className="flex flex-col gap-3 border-b border-border/80 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6"
-          style={{
-            backgroundImage:
-              "linear-gradient(90deg, color-mix(in srgb, var(--aurora-primary) 7%, var(--card)), color-mix(in srgb, var(--aurora-turquoise) 5%, var(--card)))",
-          }}
-        >
+        {/* Cabecera limpia de sección */}
+        <div className="flex flex-col gap-3 border-b border-border/80 bg-card px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <div className="flex items-start gap-3">
             <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl bg-[color-mix(in_srgb,var(--aurora-primary)_14%,transparent)] text-primary">
               <AppIcon name="megaphone" size="md" />

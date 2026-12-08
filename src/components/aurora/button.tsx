@@ -31,17 +31,17 @@ export interface AuroraButtonProps
 
 const VARIANT_CLASSES: Record<AuroraButtonVariant, string> = {
   primary:
-    "border border-transparent bg-[#6657F5] text-white shadow-[0_2px_10px_-2px_rgba(102,87,245,0.45)] hover:brightness-110 dark:bg-[#8B7CFF] dark:text-white dark:shadow-[0_2px_12px_-2px_rgba(139,124,255,0.4)]",
+    "border border-transparent bg-primary text-primary-foreground shadow-[var(--aurora-shadow-xs)] hover:bg-[color-mix(in_srgb,var(--primary)_88%,black)] dark:hover:bg-[color-mix(in_srgb,var(--primary)_88%,white)]",
   secondary:
-    "border border-border bg-secondary text-foreground shadow-[var(--aurora-shadow-xs)] hover:border-primary/35 hover:bg-[color-mix(in_srgb,var(--aurora-primary)_8%,var(--aurora-surface-secondary))]",
+    "border border-border bg-secondary text-foreground hover:border-primary/35 hover:bg-[color-mix(in_srgb,var(--aurora-primary)_8%,var(--aurora-surface-secondary))]",
   tertiary:
     "border border-transparent bg-transparent text-foreground hover:bg-secondary/85",
   danger:
-    "border border-transparent bg-[#E65C70] text-white shadow-[0_2px_10px_-2px_rgba(230,92,112,0.38)] hover:brightness-105 dark:bg-[#FF7185] dark:text-[#0B1020]",
+    "border border-transparent bg-[var(--aurora-error)] text-white shadow-[var(--aurora-shadow-xs)] hover:brightness-105 dark:text-[#0D1214]",
 };
 
 const SUCCESS_CLASSES =
-  "border border-transparent bg-[#20B987] text-white shadow-[0_2px_10px_-2px_rgba(32,185,135,0.35)] dark:bg-[#32D6A2] dark:text-[#0B1020]";
+  "border border-transparent bg-[var(--aurora-success)] text-white shadow-[var(--aurora-shadow-xs)] dark:text-[#0D1214]";
 
 const SIZE_CLASSES: Record<AuroraButtonSize, string> = {
   sm: "h-8 gap-1.5 rounded-lg px-3 text-xs",

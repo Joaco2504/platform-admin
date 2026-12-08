@@ -80,7 +80,7 @@ export function AdminShell({
               href="/"
               className="hidden items-center gap-2.5 rounded-xl px-1.5 py-1 transition-colors hover:bg-secondary/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:flex"
             >
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#6657F5] text-white shadow-[0_3px_10px_-3px_rgba(102,87,245,0.5)] dark:bg-[#8B7CFF]">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
                 <AppIcon name="shieldCheck" size="sm" />
               </span>
               <span className="font-display text-sm font-extrabold tracking-tight text-foreground">

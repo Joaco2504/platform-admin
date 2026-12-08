@@ -24,11 +24,9 @@ export interface BreakdownCardProps {
   barAccent?: "primary" | "turquoise";
 }
 
-const BAR_GRADIENT_CLASSES: Record<"primary" | "turquoise", string> = {
-  primary:
-    "bg-gradient-to-r from-[#6657F5] to-[#A99BFF] dark:from-[#8B7CFF] dark:to-[#6657F5]",
-  turquoise:
-    "bg-gradient-to-r from-[#20C9A7] to-[#6657F5] dark:from-[#20D9C2] dark:to-[#8B7CFF]",
+const BAR_FILL_CLASSES: Record<"primary" | "turquoise", string> = {
+  primary: "bg-primary",
+  turquoise: "bg-[var(--aurora-turquoise)]",
 };
 
 function formatSharePct(value: number): string {
@@ -105,7 +103,7 @@ export function BreakdownCard({
                 <div
                   className={cn(
                     "h-full rounded-full transition-[width] duration-[var(--duration-slow)] ease-[var(--ease-aurora)]",
-                    BAR_GRADIENT_CLASSES[barAccent]
+                    BAR_FILL_CLASSES[barAccent]
                   )}
                   style={{
                     width: `${Math.max(barWidthPct, row.value > 0 ? 4 : 0)}%`,

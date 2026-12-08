@@ -62,11 +62,11 @@ export function LoginForm({
   }
 
   return (
-    <div className="w-full overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--aurora-shadow-lg)]">
+    <div className="w-full overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--aurora-shadow-xs)]">
       {/* Encabezado */}
       <div className="border-b border-border/80 px-6 pt-6 pb-5 sm:px-7">
         <div className="flex items-center gap-3">
-          <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#6657F5] text-white shadow-[0_6px_16px_-4px_rgba(102,87,245,0.55)] dark:bg-[#8B7CFF]">
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
             <AppIcon name="shieldCheck" size="lg" />
           </div>
           <div className="min-w-0">
@@ -131,7 +131,7 @@ export function LoginForm({
                 disabled={isPending || !isConfigured}
                 aria-invalid={Boolean(errors.email)}
                 className={cn(
-                  "h-10 w-full rounded-[10px] border bg-background/70 pr-3 pl-9 text-sm text-foreground placeholder:text-muted-foreground transition-colors outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/35 disabled:cursor-not-allowed disabled:opacity-50",
+                  "h-11 w-full rounded-[10px] border bg-background/70 pr-3 pl-9 text-sm text-foreground placeholder:text-muted-foreground transition-colors outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/35 disabled:cursor-not-allowed disabled:opacity-50",
                   errors.email
                     ? "border-[var(--aurora-error)] focus-visible:border-[var(--aurora-error)] focus-visible:ring-[var(--aurora-error)]/25"
                     : "border-border"
@@ -168,7 +168,7 @@ export function LoginForm({
                 disabled={isPending || !isConfigured}
                 aria-invalid={Boolean(errors.password)}
                 className={cn(
-                  "h-10 w-full rounded-[10px] border bg-background/70 pr-10 pl-9 text-sm text-foreground placeholder:text-muted-foreground transition-colors outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/35 disabled:cursor-not-allowed disabled:opacity-50",
+                  "h-11 w-full rounded-[10px] border bg-background/70 pr-11 pl-9 text-sm text-foreground placeholder:text-muted-foreground transition-colors outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/35 disabled:cursor-not-allowed disabled:opacity-50",
                   errors.password
                     ? "border-[var(--aurora-error)] focus-visible:border-[var(--aurora-error)] focus-visible:ring-[var(--aurora-error)]/25"
                     : "border-border"
@@ -183,7 +183,7 @@ export function LoginForm({
                   showPassword ? "Ocultar contraseña" : "Mostrar contraseña"
                 }
                 onClick={() => setShowPassword((prev) => !prev)}
-                className="absolute right-2.5 inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:pointer-events-none disabled:opacity-50"
+                className="absolute right-0 inline-flex size-11 cursor-pointer items-center justify-center rounded-r-[10px] text-muted-foreground transition-colors hover:bg-secondary/70 hover:text-foreground disabled:pointer-events-none disabled:opacity-50"
               >
                 <AppIcon name={showPassword ? "eyeOff" : "eye"} size="sm" />
               </button>

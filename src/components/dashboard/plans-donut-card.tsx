@@ -92,7 +92,7 @@ export function PlansDonutCard({ items, days }: PlansDonutCardProps) {
               <span style="width:8px;height:8px;border-radius:9999px;background:${color};display:inline-block;"></span>
               ${name}
             </div>
-            <div style="margin-top:4px;font-family:'JetBrains Mono Variable','JetBrains Mono',ui-monospace,monospace;font-size:12px;font-variant-numeric:tabular-nums;color:${tokens.textSecondary};">
+            <div style="margin-top:4px;font-family:'IBM Plex Mono',ui-monospace,monospace;font-size:12px;font-variant-numeric:tabular-nums;color:${tokens.textSecondary};">
               <strong style="color:${tokens.text};">${count}</strong> usuarios (${pct})
             </div>
           </div>`;

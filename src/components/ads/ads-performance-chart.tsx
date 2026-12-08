@@ -88,8 +88,7 @@ export function AdsPerformanceChart({
     const impressionsData = orderedSeries.map((point) => point.impressions);
     const clicksData = orderedSeries.map((point) => point.clicks);
 
-    const monoFont =
-      '"JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace';
+    const monoFont = '"IBM Plex Mono", ui-monospace, monospace';
 
     const buildMarkLine = (avgValue: number, lineColor: string) =>
       avgValue > 0
@@ -129,14 +128,14 @@ export function AdsPerformanceChart({
         {
           offset: 0,
           color: isDark
-            ? "rgba(139, 124, 255, 0.88)"
-            : "rgba(102, 87, 245, 0.85)",
+            ? "rgba(43, 184, 168, 0.88)"
+            : "rgba(15, 110, 110, 0.85)",
         },
         {
           offset: 1,
           color: isDark
-            ? "rgba(139, 124, 255, 0.28)"
-            : "rgba(102, 87, 245, 0.25)",
+            ? "rgba(43, 184, 168, 0.28)"
+            : "rgba(15, 110, 110, 0.25)",
         },
       ]
     );
@@ -150,14 +149,14 @@ export function AdsPerformanceChart({
         {
           offset: 0,
           color: isDark
-            ? "rgba(139, 124, 255, 0.30)"
-            : "rgba(102, 87, 245, 0.24)",
+            ? "rgba(43, 184, 168, 0.28)"
+            : "rgba(15, 110, 110, 0.22)",
         },
         {
           offset: 1,
           color: isDark
-            ? "rgba(139, 124, 255, 0.02)"
-            : "rgba(102, 87, 245, 0.02)",
+            ? "rgba(43, 184, 168, 0.02)"
+            : "rgba(15, 110, 110, 0.02)",
         },
       ]
     );
@@ -166,14 +165,14 @@ export function AdsPerformanceChart({
       {
         offset: 0,
         color: isDark
-          ? "rgba(32, 217, 194, 0.28)"
-          : "rgba(32, 201, 167, 0.22)",
+          ? "rgba(56, 201, 154, 0.26)"
+          : "rgba(22, 152, 115, 0.20)",
       },
       {
         offset: 1,
         color: isDark
-          ? "rgba(32, 217, 194, 0.02)"
-          : "rgba(32, 201, 167, 0.02)",
+          ? "rgba(56, 201, 154, 0.02)"
+          : "rgba(22, 152, 115, 0.02)",
       },
     ]);
 
@@ -352,8 +351,8 @@ export function AdsPerformanceChart({
                 type: "shadow",
                 shadowStyle: {
                   color: isDark
-                    ? "rgba(139, 124, 255, 0.08)"
-                    : "rgba(102, 87, 245, 0.06)",
+                    ? "rgba(43, 184, 168, 0.08)"
+                    : "rgba(15, 110, 110, 0.06)",
                 },
               }
             : {
